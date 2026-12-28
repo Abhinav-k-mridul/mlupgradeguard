@@ -4,10 +4,14 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
 from cases.common import fit_and_predict
+from guard.recorder import stage
 
 # Written before the case was first run.
 EXPECTED_STAGE = "one_hot"
 EXPECT_PREDICTIONS_CHANGE = False
+
+# Extra change found by the tool, 2026-12-28, to check in Step 5: the probabilities
+# of train_and_predict also differ, by up to 0.00036. The label above is unchanged.
 
 
 def load():
@@ -20,12 +24,14 @@ def load():
     return {"X": X, "y": y}
 
 
+@stage
 def one_hot(data):
     return {**data, "X": pd.get_dummies(data["X"], columns=["plan"])}
 
 
-def train_and_predict(data):
-    return fit_and_predict(LogisticRegression(random_state=0), data)
+@stage
+def train_and_predict(data, random_state=0):
+    return fit_and_predict(LogisticRegression(random_state=random_state), data)
 
 
 STAGES = [one_hot, train_and_predict]

@@ -13,7 +13,13 @@ This creates four environments in `envs/` (not stored in Git) and checks their v
 
     python -m cases.run
 
-Runs the five cases in `old` and `new` and prints accuracy, changed predictions and warnings.
+Runs the six cases in `old` and `new` and prints accuracy, changed predictions and warnings.
+
+## Record and compare
+
+    python -m guard cases.dates cases.kmeans
+
+Runs every stage in `old` twice and `new` twice, and prints one table per pipeline. The evidence is kept in `evidence/` (not stored in Git).
 
 ## Tests
 
@@ -27,7 +33,7 @@ Faster, with six tests at a time:
 - [x] Step 1: environments
 - [x] Step 2: five test cases
 - [x] Step 3: evidence store and worker
-- [ ] Step 4: record and compare
+- [x] Step 4: record and compare
 - [ ] Step 5: replay
 - [ ] Step 6: cause and impact
 - [ ] Step 7: pilot on real notebooks

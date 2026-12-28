@@ -1,11 +1,21 @@
-"""Logistic regression: nothing should change. Checks for false alarms."""
+"""Logistic regression: the probabilities change slightly.
+
+This was meant to be the "no change" case. The control is now cases/knn.py.
+"""
 from sklearn.datasets import make_classification
 from sklearn.linear_model import LogisticRegression
 
 from cases.common import fit_and_predict, scale
+from guard.recorder import stage
 
 # Written before the case was first run.
-EXPECTED_STAGE = None
+ORIGINAL_EXPECTED_STAGE = None
+
+# Correction, 2026-12-28: train_and_predict, value change, found by the tool.
+# On identical input the probabilities differ by up to 0.00047 (tolerance 1e-6).
+# No prediction changes. The cause is not known yet.
+EXPECTED_STAGE = "train_and_predict"
+EXPECTED_LABEL = "value change"
 EXPECT_PREDICTIONS_CHANGE = False
 
 
@@ -14,8 +24,9 @@ def load():
     return {"X": X, "y": y}
 
 
-def train_and_predict(data):
-    return fit_and_predict(LogisticRegression(random_state=0), data)
+@stage
+def train_and_predict(data, random_state=0):
+    return fit_and_predict(LogisticRegression(random_state=random_state), data)
 
 
 STAGES = [scale, train_and_predict]

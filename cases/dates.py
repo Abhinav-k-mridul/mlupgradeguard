@@ -10,6 +10,7 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
 from cases.common import fit_and_predict, scale
+from guard.recorder import stage
 
 # Written before the case was first run.
 EXPECTED_STAGE = "parse_dates"
@@ -27,18 +28,21 @@ def load():
     return {"X": pd.DataFrame({"date": [d.strftime(f) for d, f in zip(days, formats)]}), "y": y}
 
 
-def parse_dates(data):
-    return {**data, "X": pd.DataFrame({"date": pd.to_datetime(data["X"]["date"], errors="coerce")})}
+@stage
+def parse_dates(data, errors="coerce"):
+    return {**data, "X": pd.DataFrame({"date": pd.to_datetime(data["X"]["date"], errors=errors)})}
 
 
+@stage
 def date_features(data):
     dates = data["X"]["date"]
     X = pd.DataFrame({"month": dates.dt.month, "weekday": dates.dt.dayofweek})
     return {**data, "X": X.fillna(X.median())}
 
 
-def train_and_predict(data):
-    return fit_and_predict(LogisticRegression(random_state=0), data)
+@stage
+def train_and_predict(data, random_state=0):
+    return fit_and_predict(LogisticRegression(random_state=random_state), data)
 
 
 STAGES = [parse_dates, date_features, scale, train_and_predict]

@@ -63,9 +63,9 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 - [x] **1. Environments**
 - [x] **2. Five test cases** in `cases/`. Done when all run without errors in old and new.
 - [x] **3. Store and worker.** Done when a stage run through the worker matches running it normally.
-- [ ] **4. Record and compare.** Done when the date case shows differences and the no-change case shows none.
-- [ ] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found.
-- [ ] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check. Also test whether stricter solver settings remove the extra logistic change in the KMeans case.
+- [x] **4. Record and compare.** Done when the date case shows differences and the no-change case shows none.
+- [ ] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found. Also check the logistic stage in the one-hot case.
+- [ ] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check. Also test whether stricter solver settings remove the extra logistic change in the KMeans case. Candidate settings come from two sources: defaults that changed between versions, and a small rules file of known changes from release notes. Suggest a fix only after testing that it restores the old result. If none works, report 'library identified' and do not guess.
 - [ ] **7. Pilot on 10 real notebooks**, stages marked by hand. Count silent changes and pipelines with more than one changed stage. STOP and review before Step 8.
 - [ ] **8. Automatic hooks (15-20 functions) and static analysis.**
 - [ ] **9. Report and evaluation.** Lock the benchmark before the final run.
@@ -77,11 +77,14 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 | KMeans features | KMeans | default `n_init` differs. Old behaviour: `n_init=10` |
 | AdaBoost | AdaBoost | default algorithm changed from SAMME.R to SAMME. SAMME.R cannot be restored in new; confirm by setting `algorithm="SAMME"` in old |
 | One-hot encoding | one-hot stage, harmless | `pd.get_dummies` returns bool instead of uint8 |
-| Logistic regression | none | checks for false alarms |
+| Logistic regression | originally none; corrected 2026-12-28 to `train_and_predict`, value change, found by the tool | on identical input, probabilities differ by up to 0.00047; no prediction changes; cause unresolved |
+| K-nearest neighbours | none | control for false alarms, added 2026-12-28 to replace logistic regression. Chosen AFTER seeing its result: fine for testing the tool, but it must NOT count as evidence in the final evaluation |
 
 Set `random_state` everywhere. Each case is a list of stages, plus its expected answer.
 
 **Extra change found (KMeans case), cause unresolved.** On identical input, the logistic stage (`train_and_predict`) also differs between old and new: up to 0.007 in probability, 1 of 300 predictions. The original label (`cluster_features`) is kept.
+
+**Extra change to check in Step 5 (one-hot case).** The logistic stage (`train_and_predict`) also differs: up to 0.00036 in probability, no prediction changes. Its input differs in type too (`uint8` or `bool`), so Step 5 must show whether the stage changed or is only affected. The original label (`one_hot`) is kept.
 
 ## Rules
 1. Write the expected changed stages BEFORE running a case. Do not edit a label just because the tool disagrees; investigate, and note any correction.

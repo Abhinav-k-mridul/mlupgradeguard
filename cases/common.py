@@ -1,7 +1,10 @@
 """Shared by all cases. Each case has 1200 rows: 900 to train, 300 to test."""
+from guard.recorder import stage
+
 TRAIN = 900
 
 
+@stage
 def scale(data):
     """Stage: standardise the features, learning the scale from training rows only."""
     from sklearn.preprocessing import StandardScaler
@@ -11,6 +14,9 @@ def scale(data):
 
 
 def fit_and_predict(model, data):
-    """Train on the first rows and predict the rest."""
+    """Train on the first rows, then predict the rest, with probabilities if the model has them."""
     model.fit(data["X"][:TRAIN], data["y"][:TRAIN])
-    return {**data, "predictions": model.predict(data["X"][TRAIN:])}
+    result = {**data, "predictions": model.predict(data["X"][TRAIN:])}
+    if hasattr(model, "predict_proba"):
+        result["probabilities"] = model.predict_proba(data["X"][TRAIN:])
+    return result

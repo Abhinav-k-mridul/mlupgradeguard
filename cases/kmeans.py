@@ -7,6 +7,7 @@ from sklearn.datasets import make_classification
 from sklearn.linear_model import LogisticRegression
 
 from cases.common import TRAIN, fit_and_predict, scale
+from guard.recorder import stage
 
 # Written before the case was first run.
 EXPECTED_STAGE = "cluster_features"
@@ -18,13 +19,15 @@ def load():
     return {"X": X, "y": y}
 
 
-def cluster_features(data):
-    kmeans = KMeans(n_clusters=25, random_state=0).fit(data["X"][:TRAIN])
+@stage
+def cluster_features(data, n_clusters=25, random_state=0):
+    kmeans = KMeans(n_clusters=n_clusters, random_state=random_state).fit(data["X"][:TRAIN])
     return {**data, "X": kmeans.transform(data["X"])}
 
 
-def train_and_predict(data):
-    return fit_and_predict(LogisticRegression(max_iter=5000, random_state=0), data)
+@stage
+def train_and_predict(data, max_iter=5000, random_state=0):
+    return fit_and_predict(LogisticRegression(max_iter=max_iter, random_state=random_state), data)
 
 
 STAGES = [scale, cluster_features, train_and_predict]

@@ -6,6 +6,7 @@ the chosen environment. The two sides exchange data only through files:
     input folder  ->  stage  ->  output folder (the data, plus result.json)
 """
 import importlib
+import inspect
 import json
 import os
 import subprocess
@@ -33,7 +34,7 @@ def one_thread():
 def run_stage(environment, stage, input_folder, output_folder):
     """Run a stage, named like "cases.dates:parse_dates", and save its output.
 
-    Returns {"ok", "warnings", "error"}. The error is None, or says what the
+    Returns {"ok", "settings", "warnings", "error"}. The error is None, or says what the
     worker was doing ("during"), the error type, its message and the traceback.
     """
     output_folder = Path(output_folder).resolve()
@@ -49,7 +50,7 @@ def run_stage(environment, stage, input_folder, output_folder):
     if done.returncode == 0 and result.exists():
         return json.loads(result.read_text(encoding="utf-8"))
     # The process died before it could report, for example in a library's C code.
-    return {"ok": False, "warnings": [], "error": {
+    return {"ok": False, "settings": {}, "warnings": [], "error": {
         "during": "running the worker", "type": "WorkerCrashed",
         "message": f"{stage} in {environment}: exit code {done.returncode}", "traceback": done.stderr}}
 
@@ -70,14 +71,21 @@ def run_stages(stages, data):
     return data, found
 
 
+def settings_of(function):
+    """The stage's settings: its arguments other than the data, with their values."""
+    arguments = list(inspect.signature(function).parameters.values())[1:]
+    return {a.name: a.default for a in arguments}
+
+
 def work(stage, input_folder, output_folder):
-    found, error = [], None
+    settings, found, error = {}, [], None
     during = "loading the stage"
     try:
         from guard import store  # imported here because the controller has no NumPy
 
         module, function = stage.split(":")
         function = getattr(importlib.import_module(module), function)
+        settings = settings_of(function)
         during = "loading the input"
         data = store.load(input_folder)
         during = "running the stage"
@@ -87,8 +95,8 @@ def work(stage, input_folder, output_folder):
     except Exception as e:
         error = {"during": during, "type": type(e).__name__, "message": str(e),
                  "traceback": traceback.format_exc()}
-    result = {"ok": error is None, "warnings": found, "error": error}
-    (Path(output_folder) / "result.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+    result = {"ok": error is None, "settings": settings, "warnings": found, "error": error}
+    (Path(output_folder) / "result.json").write_text(json.dumps(result, indent=1, default=repr), encoding="utf-8")
 
 
 if __name__ == "__main__":

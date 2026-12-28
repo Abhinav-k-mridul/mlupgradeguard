@@ -3,6 +3,7 @@ from sklearn.datasets import make_classification
 from sklearn.ensemble import AdaBoostClassifier
 
 from cases.common import fit_and_predict, scale
+from guard.recorder import stage
 
 # Written before the case was first run.
 EXPECTED_STAGE = "train_and_predict"
@@ -14,8 +15,9 @@ def load():
     return {"X": X, "y": y}
 
 
-def train_and_predict(data):
-    return fit_and_predict(AdaBoostClassifier(random_state=0), data)
+@stage
+def train_and_predict(data, random_state=0):
+    return fit_and_predict(AdaBoostClassifier(random_state=random_state), data)
 
 
 STAGES = [scale, train_and_predict]
