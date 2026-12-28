@@ -1,0 +1,106 @@
+# MLUpgradeGuard: project guide
+
+Student research project by Abhinav K (2nd year BTech CSE, AI/ML, SRM). Goal: a working tool and, if results allow, a paper.
+
+## Aim
+Locate, confirm and measure **silent** behavioural changes in Python ML pipelines after a library upgrade: the code still runs without errors, but results differ.
+
+## Research gaps
+1. **Detection and localisation:** existing methods do not adequately locate silent upgrade changes inside ML pipelines, especially when several stages change together.
+2. **Root cause confirmation:** a differing stage does not prove which library or setting caused the change.
+3. **Downstream impact:** existing work mainly reports the final performance difference, not what each change contributes, alone or combined.
+
+Do not claim that replay itself is new. Spot (2020), SkewGuard (2026) and NumericalDiff (2026) use forms of it. The contribution is the combination, applied to library upgrades in ML pipelines, and the evidence for it.
+
+## Terms
+- **Stage:** one pipeline step, e.g. parse dates, scale, train and predict. Training and prediction count as ONE stage.
+- **Changed stage:** gives different output in the two versions for the SAME input, beyond normal variation.
+- **Affected stage:** differs only because its input differs.
+
+## Core idea
+Everything is built on one action: **run one stage, in one environment, on one saved input.**
+
+| Purpose | What runs |
+|---|---|
+| Record | all stages in old, then all in new |
+| Replay | one stage in new on the old input, AND in old on the new input |
+| Cause | one stage in the only_pandas / only_sklearn environments |
+| Impact | changed stages in new, all others in old |
+
+Two versions of a library cannot share a Python process. A controller starts a worker process in each environment, and they exchange data through files.
+
+## Environments (Module 1, done)
+Python 3.11, created by `python guard/environments.py` in `envs/` (never commit this folder).
+
+| Name | numpy | scipy | pandas | scikit-learn |
+|---|---|---|---|---|
+| old | 1.24.4 | 1.10.1 | 1.5.3 | 1.3.2 |
+| new | 2.2.6 | 1.15.3 | 2.3.3 | 1.7.2 |
+| only_pandas | 1.24.4 | 1.10.1 | 2.3.3 | 1.3.2 |
+| only_sklearn | 1.24.4 | 1.10.1 | 1.5.3 | 1.7.2 |
+
+NumPy cannot be upgraded alone: pandas 1.5.3 fails to import with NumPy 2.
+Use `environments.python_path(name)` to find each interpreter. Development is on Windows, so code must work on Windows and Linux.
+
+## Modules
+| # | File | Job |
+|---|---|---|
+| 1 | guard/environments.py | create and check environments (DONE) |
+| 2 | guard/static_scan.py | AST scan for library calls; compare default arguments between versions |
+| 3 | guard/recorder.py | record each stage's inputs, outputs, arguments; `@stage` first, automatic hooks later |
+| 4 | guard/store.py | save and load stage data (.npz for arrays, JSON for settings) |
+| - | guard/worker.py | run one stage inside one environment |
+| 5 | guard/compare.py | find differing stages; label representation / value / prediction change |
+| 6 | guard/replay.py | two-way replay: changed or only affected |
+| 7 | guard/causes.py | library, setting, status: confirmed / library identified / unresolved |
+| 8 | guard/impact.py | effect of each change alone and combined; completeness check |
+| 9 | guard/report.py | readable report; LLM optional and only explains evidence |
+| 10 | evaluation/ | benchmark, baselines, precision and recall |
+
+Test pipelines go in `cases/`, and tests of the tool in `tests/`.
+
+## Build steps (one at a time)
+- [x] **1. Environments**
+- [ ] **2. Five test cases** in `cases/`. Done when all run without errors in old and new.
+- [ ] **3. Store and worker.** Done when a stage run through the worker matches running it normally.
+- [ ] **4. Record and compare.** Done when the date case shows differences and the no-change case shows none.
+- [ ] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found.
+- [ ] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check.
+- [ ] **7. Pilot on 10 real notebooks**, stages marked by hand. Count silent changes and pipelines with more than one changed stage. STOP and review before Step 8.
+- [ ] **8. Automatic hooks (15-20 functions) and static analysis.**
+- [ ] **9. Report and evaluation.** Lock the benchmark before the final run.
+
+## Step 2 cases
+| Case | Expected changed stage | Notes |
+|---|---|---|
+| Mixed-format dates | date parsing | `pd.to_datetime(errors="coerce")`: new pandas infers one format from the first value, others become NaT. Old behaviour: `format="mixed"` |
+| KMeans features | KMeans | default `n_init` differs. Old behaviour: `n_init=10` |
+| AdaBoost | AdaBoost | default algorithm changed from SAMME.R to SAMME. SAMME.R cannot be restored in new; confirm by setting `algorithm="SAMME"` in old |
+| One-hot encoding | one-hot stage, harmless | `pd.get_dummies` returns bool instead of uint8 |
+| Logistic regression | none | checks for false alarms |
+
+Set `random_state` everywhere. Each case is a list of stages, plus its expected answer.
+
+## Rules
+1. Write the expected changed stages BEFORE running a case. Do not edit a label just because the tool disagrees; investigate, and note any correction.
+2. No pickle or joblib between environments. Use .npz and JSON, loaded with `allow_pickle=False`.
+3. Copy or save a stage's input BEFORE running it, since some operations modify data in place.
+4. Run old twice to measure normal variation before calling anything a change.
+5. For impact, run a stage under the other VERSION. Do not paste its old output back in: that also erases every earlier change.
+6. Completeness check: switching only the identified stages to new must reproduce the full upgrade's predictions.
+7. A suspected cause is not confirmed until changing the setting reproduces the other version's result.
+8. Do not use an "added difference" score (output difference minus input difference); it was tested and rejected.
+9. A change is not always bad. An upgrade can also fix an old error.
+10. Never invent results. Report numbers only from code that was actually run, including results that go against the idea.
+
+## Known risk
+In an early 23-pipeline trial, replay beat the first-divergence rule only in pipelines with several changed stages. With one changed stage, both did equally well. Those pipelines were hand-written, so this proves little. Step 7 checks how common multiple changes are in real code. If they are rare, the main contribution becomes cause confirmation and impact, with replay used to verify that nothing else changed.
+
+## How to work with me
+- Do ONE step at a time, then stop. Do not start the next step until I ask.
+- Before coding, say in a few simple lines what you will build and why.
+- Keep code short, readable and commented. Avoid extra dependencies.
+- Add pytest tests, run them, and show me the real output. (`uvx pytest`)
+- Afterwards, explain how the module works in simple words, and give 2-3 questions my guide might ask, with answers.
+- Tick the step here and in README.md when its "done when" condition is met.
+- Commit or push only when I ask.
