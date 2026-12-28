@@ -1,0 +1,25 @@
+# MLUpgradeGuard
+
+Finds, confirms and measures silent changes in ML pipelines after Python library upgrades.
+
+## Setup
+Install [uv](https://docs.astral.sh/uv/) and Git, then:
+
+    python guard/environments.py
+
+This creates four environments in `envs/` (not stored in Git) and checks their versions.
+
+## Tests
+
+    uvx pytest
+
+## Progress
+- [x] Step 1: environments
+- [ ] Step 2: five test cases
+- [ ] Step 3: evidence store and worker
+- [ ] Step 4: record and compare
+- [ ] Step 5: replay
+- [ ] Step 6: cause and impact
+- [ ] Step 7: pilot on real notebooks
+- [ ] Step 8: automatic hooks and static analysis
+- [ ] Step 9: report and evaluation
