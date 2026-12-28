@@ -61,7 +61,7 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 
 ## Build steps (one at a time)
 - [x] **1. Environments**
-- [ ] **2. Five test cases** in `cases/`. Done when all run without errors in old and new.
+- [x] **2. Five test cases** in `cases/`. Done when all run without errors in old and new.
 - [ ] **3. Store and worker.** Done when a stage run through the worker matches running it normally.
 - [ ] **4. Record and compare.** Done when the date case shows differences and the no-change case shows none.
 - [ ] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found.
@@ -92,6 +92,7 @@ Set `random_state` everywhere. Each case is a list of stages, plus its expected 
 8. Do not use an "added difference" score (output difference minus input difference); it was tested and rejected.
 9. A change is not always bad. An upgrade can also fix an old error.
 10. Never invent results. Report numbers only from code that was actually run, including results that go against the idea.
+11. Silent means no errors. Record warnings, and report "fully silent" and "warned" changes separately.
 
 ## Known risk
 In an early 23-pipeline trial, replay beat the first-divergence rule only in pipelines with several changed stages. With one changed stage, both did equally well. Those pipelines were hand-written, so this proves little. Step 7 checks how common multiple changes are in real code. If they are rare, the main contribution becomes cause confirmation and impact, with replay used to verify that nothing else changed.

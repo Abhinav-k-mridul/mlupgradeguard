@@ -9,13 +9,19 @@ Install [uv](https://docs.astral.sh/uv/) and Git, then:
 
 This creates four environments in `envs/` (not stored in Git) and checks their versions.
 
+## Test cases
+
+    python -m cases.run
+
+Runs the five cases in `old` and `new` and prints accuracy, changed predictions and warnings.
+
 ## Tests
 
     uvx pytest
 
 ## Progress
 - [x] Step 1: environments
-- [ ] Step 2: five test cases
+- [x] Step 2: five test cases
 - [ ] Step 3: evidence store and worker
 - [ ] Step 4: record and compare
 - [ ] Step 5: replay
