@@ -9,34 +9,19 @@ case, and prints the result as JSON.
 import hashlib
 import importlib
 import json
-import os
 import subprocess
 import sys
-import warnings
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from guard.environments import python_path
+from guard.worker import one_thread, run_stages
 
 CASES = ["dates", "kmeans", "adaboost", "one_hot", "logistic"]
 PROJECT = Path(__file__).resolve().parent.parent
 
 
 # --- Inside one environment ---
-
-def run_stages(stages, data):
-    """Run the stages in order. Return the final data and the warnings of each stage."""
-    found = []
-    for stage in stages:
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")  # include warnings Python hides by default
-            data = stage(data)
-        for w in caught:
-            entry = {"stage": stage.__name__, "category": w.category.__name__, "message": str(w.message)}
-            if entry not in found:
-                found.append(entry)
-    return data, found
-
 
 def digest(data):
     """Short fingerprint of a case's input, to prove both versions got the same one."""
@@ -64,15 +49,6 @@ def run_case(name):
 
 
 # --- Controller ---
-
-def one_thread():
-    """Settings that make NumPy and scikit-learn use one thread.
-
-    Several threads add numbers in a varying order. The tiny rounding differences
-    can flip a borderline prediction, which would look like an upgrade change.
-    """
-    return {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
-
 
 def run_in(environment, name):
     """Run one case in a separate process of the given environment."""

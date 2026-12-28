@@ -1,0 +1,95 @@
+"""Runs ONE stage, in ONE environment, on ONE saved input.
+
+The controller calls run_stage(), which starts this file as a new process in
+the chosen environment. The two sides exchange data only through files:
+
+    input folder  ->  stage  ->  output folder (the data, plus result.json)
+"""
+import importlib
+import json
+import os
+import subprocess
+import sys
+import traceback
+import warnings
+from pathlib import Path
+
+from guard.environments import python_path
+
+PROJECT = Path(__file__).resolve().parent.parent
+
+
+# --- Controller side ---
+
+def one_thread():
+    """Settings that make NumPy and scikit-learn use one thread.
+
+    Several threads add numbers in a varying order. The tiny rounding differences
+    can flip a borderline prediction, which would look like an upgrade change.
+    """
+    return {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
+
+
+def run_stage(environment, stage, input_folder, output_folder):
+    """Run a stage, named like "cases.dates:parse_dates", and save its output.
+
+    Returns {"ok", "warnings", "error"}. The error is None, or says what the
+    worker was doing ("during"), the error type, its message and the traceback.
+    """
+    output_folder = Path(output_folder).resolve()
+    output_folder.mkdir(parents=True, exist_ok=True)
+    # Remove results of an earlier run, so they cannot be mistaken for this one's.
+    for name in ("result.json", "arrays.npz", "settings.json"):
+        (output_folder / name).unlink(missing_ok=True)
+
+    done = subprocess.run([str(python_path(environment)), "-m", "guard.worker", stage,
+                           str(Path(input_folder).resolve()), str(output_folder)],
+                          cwd=PROJECT, env=one_thread(), capture_output=True, text=True, errors="replace")
+    result = output_folder / "result.json"
+    if done.returncode == 0 and result.exists():
+        return json.loads(result.read_text(encoding="utf-8"))
+    # The process died before it could report, for example in a library's C code.
+    return {"ok": False, "warnings": [], "error": {
+        "during": "running the worker", "type": "WorkerCrashed",
+        "message": f"{stage} in {environment}: exit code {done.returncode}", "traceback": done.stderr}}
+
+
+# --- Inside the environment ---
+
+def run_stages(stages, data):
+    """Run the stages in order. Return the final data and the warnings of each stage."""
+    found = []
+    for stage in stages:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")  # include warnings Python hides by default
+            data = stage(data)
+        for w in caught:
+            entry = {"stage": stage.__name__, "category": w.category.__name__, "message": str(w.message)}
+            if entry not in found:
+                found.append(entry)
+    return data, found
+
+
+def work(stage, input_folder, output_folder):
+    found, error = [], None
+    during = "loading the stage"
+    try:
+        from guard import store  # imported here because the controller has no NumPy
+
+        module, function = stage.split(":")
+        function = getattr(importlib.import_module(module), function)
+        during = "loading the input"
+        data = store.load(input_folder)
+        during = "running the stage"
+        data, found = run_stages([function], data)
+        during = "saving the output"
+        store.save(output_folder, data)
+    except Exception as e:
+        error = {"during": during, "type": type(e).__name__, "message": str(e),
+                 "traceback": traceback.format_exc()}
+    result = {"ok": error is None, "warnings": found, "error": error}
+    (Path(output_folder) / "result.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    work(*sys.argv[1:])

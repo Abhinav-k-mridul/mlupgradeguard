@@ -62,10 +62,10 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 ## Build steps (one at a time)
 - [x] **1. Environments**
 - [x] **2. Five test cases** in `cases/`. Done when all run without errors in old and new.
-- [ ] **3. Store and worker.** Done when a stage run through the worker matches running it normally.
+- [x] **3. Store and worker.** Done when a stage run through the worker matches running it normally.
 - [ ] **4. Record and compare.** Done when the date case shows differences and the no-change case shows none.
 - [ ] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found.
-- [ ] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check.
+- [ ] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check. Also test whether stricter solver settings remove the extra logistic change in the KMeans case.
 - [ ] **7. Pilot on 10 real notebooks**, stages marked by hand. Count silent changes and pipelines with more than one changed stage. STOP and review before Step 8.
 - [ ] **8. Automatic hooks (15-20 functions) and static analysis.**
 - [ ] **9. Report and evaluation.** Lock the benchmark before the final run.
@@ -81,6 +81,8 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 
 Set `random_state` everywhere. Each case is a list of stages, plus its expected answer.
 
+**Extra change found (KMeans case), cause unresolved.** On identical input, the logistic stage (`train_and_predict`) also differs between old and new: up to 0.007 in probability, 1 of 300 predictions. The original label (`cluster_features`) is kept.
+
 ## Rules
 1. Write the expected changed stages BEFORE running a case. Do not edit a label just because the tool disagrees; investigate, and note any correction.
 2. No pickle or joblib between environments. Use .npz and JSON, loaded with `allow_pickle=False`.
@@ -93,6 +95,8 @@ Set `random_state` everywhere. Each case is a list of stages, plus its expected 
 9. A change is not always bad. An upgrade can also fix an old error.
 10. Never invent results. Report numbers only from code that was actually run, including results that go against the idea.
 11. Silent means no errors. Record warnings, and report "fully silent" and "warned" changes separately.
+12. Workers use one thread. With several, KMeans varies by about 1e-15 between runs, even with `random_state` set.
+13. Keep the numeric tolerance at 1e-6. Do not loosen it to hide a small change.
 
 ## Known risk
 In an early 23-pipeline trial, replay beat the first-divergence rule only in pipelines with several changed stages. With one changed stage, both did equally well. Those pipelines were hand-written, so this proves little. Step 7 checks how common multiple changes are in real code. If they are rare, the main contribution becomes cause confirmation and impact, with replay used to verify that nothing else changed.
