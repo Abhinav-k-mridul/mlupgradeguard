@@ -1,5 +1,5 @@
-"""Record pipelines in old and new, compare them, replay what differs, and print
-the results: two tables for each pipeline and one summary.
+"""Record pipelines in old and new, compare them, replay what differs, find the
+causes, measure the impact, and print the results.
 
 Usage:  python -m guard cases.dates cases.kmeans ...
 
@@ -11,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from guard import LABELS
+from guard.causes import find_causes, show_causes
+from guard.impact import measure_impact, show_accuracy, show_complete, show_effect, show_impact
 from guard.recorder import record
 from guard.replay import SIDES, count_kinds, replay
 from guard.worker import PROJECT, run_module
@@ -80,11 +82,34 @@ def summary(results):
     return "\n".join(lines)
 
 
+def report(name, replayed, causes, impact):
+    """One row per changed stage. A stage's own change (on the same input) and its effect
+    on the final predictions (with only this stage in new) are different things."""
+    rows = [["changed stage", "own change", "effect on final predictions", "effect on accuracy", "cause"]]
+    causes = {cause["stage"]: cause for cause in causes}
+    alone = {c["stages"][0]: c for c in impact["combinations"] if len(c["stages"]) == 1}
+    for stage in replayed["stages"]:
+        if not stage["kind"]:
+            continue
+        own = next(d for side in SIDES for d in stage[side]["differences"] or [] if d["label"] == stage["kind"])
+        cause, effect = causes[stage["stage"]], alone[stage["stage"]]
+        rows.append([f"{stage['number']} {stage['stage']}", f"{stage['kind']}: {own['item']}, {own['detail']}",
+                     show_effect(effect, impact["total"]), show_accuracy(effect, impact["total"]),
+                     ": ".join(filter(None, [cause["status"], cause["library"], cause["setting"]]))])
+    widths = [max(len(row[i]) for row in rows) + 3 for i in range(len(rows[0]))]
+    lines = [f"REPORT {name}"]
+    if len(rows) > 1:
+        lines += ["  " + "".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip() for row in rows]
+    lines += [f"  {cause['fix']} restores the old result of stage {cause['number']}"
+              for cause in causes.values() if cause["fix"]]
+    return "\n".join([*lines, "  " + show_complete(impact)])
+
+
 def analyse(pipeline):
     folder = PROJECT / "evidence" / pipeline
     record(pipeline, folder)
     stages = compare(folder)
-    return stages, replay(folder)
+    return stages, replay(folder), find_causes(folder), measure_impact(folder)
 
 
 def main(pipelines):
@@ -92,12 +117,12 @@ def main(pipelines):
         sys.exit(__doc__)
     with ThreadPoolExecutor(2) as pool:  # two pipelines at a time, four processes each
         results = {}
-        for pipeline, (stages, result) in zip(pipelines, pool.map(analyse, pipelines)):
-            print(show(pipeline, stages), show_replay(result), sep="\n\n", end="\n\n", flush=True)
+        for pipeline, (stages, result, causes, impact) in zip(pipelines, pool.map(analyse, pipelines)):
+            print(show(pipeline, stages), show_replay(result), show_causes(causes), show_impact(impact),
+                  report(pipeline, result, causes, impact), sep="\n\n", end="\n\n\n", flush=True)
             results[pipeline] = result
     print(summary(results))
     print("Changed stages include those that changed only on upgraded data. Each is counted once, by its most serious kind.")
-    print("Replay says WHICH stages changed, not WHY. No library or setting has been checked.")
 
 
 if __name__ == "__main__":

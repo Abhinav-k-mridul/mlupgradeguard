@@ -14,7 +14,13 @@ def test_versions_are_exact(name):
     assert env.installed_versions(name) == env.ENVIRONMENTS[name]
 
 
-@pytest.mark.parametrize("name,library", [("only_pandas", "pandas"), ("only_sklearn", "scikit-learn")])
+@pytest.mark.parametrize("name,library", [("only_pandas", "pandas"), ("only_sklearn", "scikit-learn"),
+                                          ("only_scipy", "scipy")])
 def test_only_one_library_is_upgraded(name, library):
     changed = [lib for lib in env.OLD if env.ENVIRONMENTS[name][lib] != env.OLD[lib]]
     assert changed == [library]
+
+
+def test_pair_upgrades_exactly_two_libraries():
+    changed = {lib: v for lib, v in env.ENVIRONMENTS["sklearn_scipy"].items() if v != env.OLD[lib]}
+    assert changed == {"scikit-learn": env.NEW["scikit-learn"], "scipy": env.NEW["scipy"]}

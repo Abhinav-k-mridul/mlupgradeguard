@@ -16,6 +16,18 @@ EXPECTED_STAGE = "parse_dates"  # the first one
 EXPECT_PREDICTIONS_CHANGE = True
 EXPECTED_REPLAY = {"parse_dates": "changed", "train_and_predict": "changed only on upgraded data"}
 
+# Cause answers: (status, library, setting, suggested fix). Written 2026-12-28, before causes were first run.
+# Accepting missing values is a new ability of the forest, not a setting.
+EXPECTED_CAUSES = {
+    "parse_dates": ("confirmed", "pandas", "to_datetime(format)", "to_datetime(format='mixed')"),
+    "train_and_predict": ("library identified", "scikit-learn", None, None),
+}
+
+# Combinations of upgraded stages that stop with an error, and whether switching all changed
+# stages together gives the full upgrade's result.
+EXPECTED_FAILING = [["parse_dates"]]  # the old forest refuses the missing dates
+EXPECTED_COMPLETE = True
+
 
 @stage
 def train_and_predict(data, random_state=0):

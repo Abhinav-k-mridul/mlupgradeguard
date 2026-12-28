@@ -73,7 +73,9 @@ class Failure:
 def _compare_outcomes(old, new):
     failed = [isinstance(outcome, Failure) for outcome in (old, new)]
     if all(failed):
-        return []  # neither gives a result
+        if old.type == new.type:
+            return []
+        return [_difference("stage", "error", "error in one version", 1, f"fails with {old.type} -> {new.type}")]
     if any(failed):
         version, failure = ("old", old) if failed[0] else ("new", new)
         reason = failure.message.strip().split("\n")[0]
@@ -84,20 +86,19 @@ def _compare_outcomes(old, new):
 
 # --- Replays: the same rule, with both versions on the same input ---
 
-def compare_replays(folder):
-    """Add the differences to every replayed stage in replay.json."""
-    folder = Path(folder)
-    stages = json.loads((folder / "replay.json").read_text(encoding="utf-8"))
-    for stage in stages:
-        for side in ("on_old_input", "on_new_input"):
-            stage[side].update(_compare_replay(folder, stage[side]))
-    (folder / "replay.json").write_text(json.dumps(stages, indent=1), encoding="utf-8")
+def compare_groups(folder, name):
+    """Each group has one "input" and four "outputs" of a stage. Adds their differences."""
+    path = Path(folder) / name
+    groups = json.loads(path.read_text(encoding="utf-8"))
+    for group in groups:
+        group.update(_compare_group(Path(folder), group))
+    path.write_text(json.dumps(groups, indent=1), encoding="utf-8")
 
 
-def _compare_replay(folder, side):
-    given = store.load(folder / side["input"])
+def _compare_group(folder, group):
+    given = store.load(folder / group["input"])
     outcomes = {}
-    for run, output in side["outputs"].items():
+    for run, output in group["outputs"].items():
         result = json.loads((folder / output / "result.json").read_text(encoding="utf-8"))
         error = result["error"]
         if error is None:
@@ -302,8 +303,8 @@ def _rearranged(a, b):
     return ""
 
 
-if __name__ == "__main__" and sys.argv[2:] == ["replay"]:
-    compare_replays(sys.argv[1])
+if __name__ == "__main__" and len(sys.argv) > 2:
+    compare_groups(*sys.argv[1:])
 elif __name__ == "__main__":
     comparison = compare_evidence(sys.argv[1])
     (Path(sys.argv[1]) / "comparison.json").write_text(json.dumps(comparison, indent=1), encoding="utf-8")

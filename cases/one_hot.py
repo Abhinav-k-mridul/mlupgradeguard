@@ -17,6 +17,18 @@ EXPECT_PREDICTIONS_CHANGE = False
 # train_and_predict: logistic regression already differed on identical input in cases/logistic.py.
 EXPECTED_REPLAY = {"one_hot": "changed", "train_and_predict": "changed"}
 
+# Cause answers: (status, library, setting, suggested fix). Written 2026-12-28, before causes were first run.
+# Logistic regression: scikit-learn 1.4 rescaled the solver's objective, which no setting undoes.
+EXPECTED_CAUSES = {
+    "one_hot": ("confirmed", "pandas", "get_dummies(dtype)", "get_dummies(dtype='uint8')"),
+    "train_and_predict": ("library identified", "scikit-learn", None, None),
+}
+
+# Combinations of upgraded stages that stop with an error, and whether switching all changed
+# stages together gives the full upgrade's result.
+EXPECTED_FAILING = []
+EXPECTED_COMPLETE = True
+
 
 def load():
     rng = np.random.default_rng(0)

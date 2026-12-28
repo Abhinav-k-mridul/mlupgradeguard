@@ -28,7 +28,7 @@ Everything is built on one action: **run one stage, in one environment, on one s
 |---|---|
 | Record | all stages in old, then all in new |
 | Replay | one stage in new on the old input, AND in old on the new input |
-| Cause | one stage in the only_pandas / only_sklearn environments |
+| Cause | one stage in only_pandas, only_sklearn and only_scipy; in sklearn_scipy only if no single library is enough |
 | Impact | changed stages in new, all others in old |
 
 Two versions of a library cannot share a Python process. A controller starts a worker process in each environment, and they exchange data through files.
@@ -42,9 +42,22 @@ Python 3.11, created by `python guard/environments.py` in `envs/` (never commit 
 | new | 2.2.6 | 1.15.3 | 2.3.3 | 1.7.2 |
 | only_pandas | 1.24.4 | 1.10.1 | 2.3.3 | 1.3.2 |
 | only_sklearn | 1.24.4 | 1.10.1 | 1.5.3 | 1.7.2 |
+| only_scipy | 1.24.4 | 1.15.3 | 1.5.3 | 1.3.2 |
+| sklearn_scipy | 1.24.4 | 1.15.3 | 1.5.3 | 1.7.2 |
 
 NumPy cannot be upgraded alone: pandas 1.5.3 fails to import with NumPy 2.
 Use `environments.python_path(name)` to find each interpreter. Development is on Windows, so code must work on Windows and Linux.
+
+## Finding causes (Module 7)
+For each changed stage, on an input where it differs:
+1. **Single libraries:** run it with only pandas, only scikit-learn and only SciPy upgraded. A library is named only if it gives the new result by itself.
+2. **Pair:** only if no single library does, run it with scikit-learn and SciPy both upgraded. If that gives the new result, report "library combination: scikit-learn + SciPy".
+3. **Settings:** test each candidate (a changed default, or an entry in `guard/rules.json`): the old value in new, and the new value in old. Placeholders such as "warn" are not real values; the rules file holds the real ones.
+4. **Status:** *confirmed* (a setting gave the other version's result), *library identified*, *library combination*, or *unresolved*. Never guess.
+5. **Fix:** suggest one only if the old value restored the old result in new. Say "restores the old result", not "correct".
+6. **Solver checks:** stricter solver settings that shrink the gap are an explanation, not a confirmed fix.
+
+Not tested: NumPy alone (pandas 1.5.3 cannot be imported with NumPy 2), and other pairs. Such causes stay "unresolved".
 
 ## Modules
 | # | File | Job |
@@ -56,7 +69,7 @@ Use `environments.python_path(name)` to find each interpreter. Development is on
 | - | guard/worker.py | run one stage inside one environment |
 | 5 | guard/compare.py | find differing stages; label representation / value / prediction change |
 | 6 | guard/replay.py | two-way replay: changed or only affected |
-| 7 | guard/causes.py | library, setting, status: confirmed / library identified / unresolved |
+| 7 | guard/causes.py | library, setting, status: confirmed / library identified / library combination / unresolved |
 | 8 | guard/impact.py | effect of each change alone and combined; completeness check |
 | 9 | guard/report.py | readable report; LLM optional and only explains evidence |
 | 10 | evaluation/ | benchmark, baselines, precision and recall |
@@ -69,7 +82,7 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 - [x] **3. Store and worker.** Done when a stage run through the worker matches running it normally.
 - [x] **4. Record and compare.** Done when the date case shows differences and the no-change case shows none.
 - [x] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found. Also check the logistic stage in the one-hot case.
-- [ ] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check. Also test whether stricter solver settings remove the extra logistic change in the KMeans case. Candidate settings come from two sources: defaults that changed between versions, and a small rules file of known changes from release notes. Suggest a fix only after testing that it restores the old result. If none works, report 'library identified' and do not guess.
+- [x] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check. Also test whether stricter solver settings remove the extra logistic change in the KMeans case. Candidate settings come from two sources: defaults that changed between versions, and a small rules file of known changes from release notes. Suggest a fix only after testing that it restores the old result. If none works, report 'library identified' and do not guess.
 - [ ] **7. Pilot on 10 real notebooks**, stages marked by hand. Count silent changes and pipelines with more than one changed stage. STOP and review before Step 8.
 - [ ] **8. Automatic hooks (15-20 functions) and static analysis.**
 - [ ] **9. Report and evaluation.** Lock the benchmark before the final run.
@@ -81,18 +94,20 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 | KMeans features | KMeans | default `n_init` differs. Old behaviour: `n_init=10` |
 | AdaBoost | AdaBoost | default algorithm changed from SAMME.R to SAMME. SAMME.R cannot be restored in new; confirm by setting `algorithm="SAMME"` in old |
 | One-hot encoding | one-hot stage, harmless | `pd.get_dummies` returns bool instead of uint8 |
-| Logistic regression | originally none; corrected 2026-12-28 to `train_and_predict`, value change, found by the tool | on identical input, probabilities differ by up to 0.00047; no prediction changes; cause unresolved |
+| Logistic regression | originally none; corrected 2026-12-28 to `train_and_predict`, value change, found by the tool | on identical input, probabilities differ by up to 0.00047; no prediction changes; library identified: scikit-learn |
 | K-nearest neighbours | none | control for false alarms, added 2026-12-28 to replace logistic regression. Chosen AFTER seeing its result: fine for testing the tool, but it must NOT count as evidence in the final evaluation |
 | KMeans + AdaBoost | both stages changed | first-divergence finds only KMeans; replay finds both |
 | Mixed dates + random forest | dates changed; forest changed only on upgraded data | old forest refuses missing values, new one accepts them |
 
 Set `random_state` everywhere. Each case is a list of stages, plus its expected answer.
 
-**Extra change found (KMeans case), cause unresolved.** On identical input, the logistic stage (`train_and_predict`) also differs between old and new: up to 0.007 in probability, 1 of 300 predictions. The original label (`cluster_features`) is kept.
+**Extra change found (KMeans case), no single library.** On identical input, the logistic stage (`train_and_predict`) also differs between old and new: up to 0.007 in probability, 1 of 300 predictions. The original label (`cluster_features`) is kept. The first cause answer ("library identified: scikit-learn") was corrected on 2026-12-28 to "library combination: scikit-learn + SciPy": each alone changes the result, but only both together give the new one. Both answers are in `cases/kmeans.py`.
 
-**Extra change found (one-hot case), cause unresolved.** The logistic stage (`train_and_predict`) also differs: up to 0.00036 in probability, no prediction changes. Step 5 showed that the stage itself changed: the difference is the same size on the old (`uint8`) and the new (`bool`) input. The original label (`one_hot`) is kept.
+**Extra change found (one-hot case), library identified: scikit-learn.** The logistic stage (`train_and_predict`) also differs: up to 0.00036 in probability, no prediction changes. Step 5 showed that the stage itself changed: the difference is the same size on the old (`uint8`) and the new (`bool`) input. The original label (`one_hot`) is kept.
 
 **Case corrected 2026-12-28 (dates + forest).** The forest stage first also returned its month and weekday table, whose type changes from `int64` to `int32`, so replay rightly said "changed". The stage now returns only its model results. The expected answer was never edited.
+
+**Solver check (Step 6).** Stricter logistic settings shrink the gap between versions in every case, and the `newton-cg` solver brings it within 1e-6 (sometimes with convergence warnings). This explains the gap: the solvers stop at slightly different points. It is not a confirmed fix, because it does not restore the old result.
 
 ## Rules
 1. Write the expected changed stages BEFORE running a case. Do not edit a label just because the tool disagrees; investigate, and note any correction.
@@ -100,7 +115,7 @@ Set `random_state` everywhere. Each case is a list of stages, plus its expected 
 3. Copy or save a stage's input BEFORE running it, since some operations modify data in place.
 4. Run old twice to measure normal variation before calling anything a change.
 5. For impact, run a stage under the other VERSION. Do not paste its old output back in: that also erases every earlier change.
-6. Completeness check: switching only the identified stages to new must reproduce the full upgrade's predictions.
+6. Completeness check: switching only the identified stages to new must reproduce the full upgrade's predictions. If every stage was switched, report "not informative", not "passed".
 7. A suspected cause is not confirmed until changing the setting reproduces the other version's result.
 8. Do not use an "added difference" score (output difference minus input difference); it was tested and rejected.
 9. A change is not always bad. An upgrade can also fix an old error.

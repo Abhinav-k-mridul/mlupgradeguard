@@ -50,12 +50,9 @@ def replay(folder):
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda job: job(), jobs))
 
-    # The comparator needs NumPy, so it runs in the new environment. It adds
-    # "differences" and "normal_variation" to each side.
-    path = folder / "replay.json"
-    path.write_text(json.dumps(stages, indent=1), encoding="utf-8")
-    run_module("new", "guard.compare", folder, "replay")
-    stages = _read(path)
+    compared = iter(compare_groups(folder, [stage[side] for stage in stages for side in SIDES], "replay_groups.json"))
+    for stage in stages:
+        stage.update({side: next(compared) for side in SIDES})
     for stage in stages:
         found = [stage[side]["differences"] for side in SIDES]
         stage["verdict"] = verdict(*found, output_differs=stage["output_differs"])
@@ -64,8 +61,16 @@ def replay(folder):
         # A changed stage is counted once, by its most serious difference either way.
         stage["kind"] = max((d["label"] for side in found for d in side or []), key=LABELS.index) if changed else None
     result = {"first_divergence": first_divergence(comparison), "stages": stages}
-    path.write_text(json.dumps(result, indent=1), encoding="utf-8")
+    (folder / "replay.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     return result
+
+
+def compare_groups(folder, groups, name):
+    """Compare groups of four outputs of one stage on one input. Adds "differences",
+    "normal_variation" and "problem" to each. Runs in new, as it needs NumPy."""
+    (folder / name).write_text(json.dumps(groups, indent=1), encoding="utf-8")
+    run_module("new", "guard.compare", folder, name)
+    return _read(folder / name)
 
 
 def verdict(on_old_input, on_new_input, output_differs=True):

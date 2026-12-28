@@ -20,6 +20,9 @@ ENVIRONMENTS = {
     "new": NEW,
     "only_pandas": {**OLD, "pandas": NEW["pandas"]},
     "only_sklearn": {**OLD, "scikit-learn": NEW["scikit-learn"]},
+    "only_scipy": {**OLD, "scipy": NEW["scipy"]},
+    # A pair, for changes that no single library reproduces.
+    "sklearn_scipy": {**OLD, "scikit-learn": NEW["scikit-learn"], "scipy": NEW["scipy"]},
 }
 
 ROOT = Path(__file__).resolve().parent.parent / "envs"

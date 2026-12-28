@@ -22,6 +22,19 @@ EXPECT_PREDICTIONS_CHANGE = True
 EXPECTED_REPLAY = {"parse_dates": "changed", "date_features": "changed",
                    "scale": "affected only", "train_and_predict": "changed"}
 
+# Cause answers: (status, library, setting, suggested fix). Written 2026-12-28, before causes were first run.
+# Logistic regression: scikit-learn 1.4 rescaled the solver's objective, which no setting undoes.
+EXPECTED_CAUSES = {
+    "parse_dates": ("confirmed", "pandas", "to_datetime(format)", "to_datetime(format='mixed')"),
+    "date_features": ("library identified", "pandas", None, None),
+    "train_and_predict": ("library identified", "scikit-learn", None, None),
+}
+
+# Combinations of upgraded stages that stop with an error, and whether switching all changed
+# stages together gives the full upgrade's result.
+EXPECTED_FAILING = []
+EXPECTED_COMPLETE = True
+
 FORMATS = ["%Y-%m-%d", "%d %b %Y", "%B %d, %Y"]  # none is ambiguous about day and month
 
 

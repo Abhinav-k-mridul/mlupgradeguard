@@ -14,9 +14,11 @@ def scale(data):
 
 
 def fit_and_predict(model, data):
-    """Train on the first rows, then predict the rest, with probabilities if the model has them."""
+    """Train on the first rows, then predict the rest, with probabilities if the model has them.
+    The true answers are saved as "targets", so that accuracy can be measured.
+    """
     model.fit(data["X"][:TRAIN], data["y"][:TRAIN])
-    result = {**data, "predictions": model.predict(data["X"][TRAIN:])}
+    result = {**data, "predictions": model.predict(data["X"][TRAIN:]), "targets": data["y"][TRAIN:]}
     if hasattr(model, "predict_proba"):
         result["probabilities"] = model.predict_proba(data["X"][TRAIN:])
     return result

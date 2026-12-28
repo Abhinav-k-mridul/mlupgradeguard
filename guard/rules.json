@@ -1,0 +1,19 @@
+{
+ "about": "Known setting changes between the old and new versions. 'old' and 'new' are the REAL values, also where the library shows a placeholder such as 'warn'. Leave one out if that version has no such value. A rule is only a candidate: it must still pass the tests in causes.py.",
+ "settings": [
+  {"target": "sklearn.cluster.KMeans", "argument": "n_init", "old": 10, "new": "auto",
+   "source": "scikit-learn docs, KMeans: default changed from 10 to 'auto' in 1.4. The old signature shows 'warn'."},
+  {"target": "sklearn.ensemble.AdaBoostClassifier", "argument": "algorithm", "old": "SAMME.R", "new": "SAMME",
+   "source": "scikit-learn docs, AdaBoostClassifier: only SAMME is left. The new signature shows 'deprecated'."},
+  {"target": "pandas.to_datetime", "argument": "format", "old": "mixed",
+   "source": "pandas 2 docs, to_datetime: 'mixed' infers the format of each value, as pandas 1 did by itself. Pandas 1 has no such value."},
+  {"target": "pandas.get_dummies", "argument": "dtype", "old": "uint8", "new": "bool",
+   "source": "pandas docs, get_dummies: default uint8 in 1.5, bool in 2. Both signatures show None."}
+ ],
+ "solver_checks": [
+  {"target": "sklearn.linear_model.LogisticRegression", "settings": {"tol": 1e-10, "max_iter": 10000},
+   "source": "scikit-learn 1.4 release notes: lbfgs and newton-cg converge better, so coefficients change by an amount that depends on tol."},
+  {"target": "sklearn.linear_model.LogisticRegression", "settings": {"solver": "newton-cg", "tol": 1e-10, "max_iter": 10000},
+   "source": "As above, with a second solver that can reach a higher precision."}
+ ]
+}
