@@ -10,8 +10,12 @@ from guard.recorder import stage
 EXPECTED_STAGE = "one_hot"
 EXPECT_PREDICTIONS_CHANGE = False
 
-# Extra change found by the tool, 2026-12-28, to check in Step 5: the probabilities
-# of train_and_predict also differ, by up to 0.00036. The label above is unchanged.
+# Extra change found by the tool, 2026-12-28, confirmed by replay in Step 5: the
+# probabilities of train_and_predict also differ, by up to 0.00036. The label above is unchanged.
+
+# Replay answers for every stage that differs. Written 2026-12-28, before replay was first run.
+# train_and_predict: logistic regression already differed on identical input in cases/logistic.py.
+EXPECTED_REPLAY = {"one_hot": "changed", "train_and_predict": "changed"}
 
 
 def load():

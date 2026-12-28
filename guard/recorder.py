@@ -13,13 +13,11 @@ STAGES, the list of marked functions. The evidence folder then holds:
 """
 import importlib
 import json
-import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from guard.environments import python_path
-from guard.worker import PROJECT, one_thread, run_stage
+from guard.worker import run_module, run_stage
 
 RUNS = ["old_1", "old_2", "new_1", "new_2"]
 
@@ -41,10 +39,7 @@ def record(pipeline, folder, stages="STAGES"):
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     # load() runs once, in old, so every run starts from exactly the same data.
-    done = subprocess.run([str(python_path("old")), "-m", "guard.recorder", pipeline, str(folder), stages],
-                          cwd=PROJECT, env=one_thread(), capture_output=True, text=True, errors="replace")
-    if done.returncode != 0:
-        raise RuntimeError(f"cannot prepare {pipeline}:\n{done.stderr}")
+    run_module("old", "guard.recorder", pipeline, folder, stages)
     functions = json.loads((folder / "stages.json").read_text(encoding="utf-8"))
     with ThreadPoolExecutor(len(RUNS)) as pool:
         list(pool.map(lambda run: _record_run(run, functions, folder), RUNS))

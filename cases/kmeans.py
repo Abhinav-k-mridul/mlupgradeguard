@@ -13,6 +13,10 @@ from guard.recorder import stage
 EXPECTED_STAGE = "cluster_features"
 EXPECT_PREDICTIONS_CHANGE = True
 
+# Replay answers for every stage that differs. Written 2026-12-28, before replay was first run.
+# train_and_predict: already seen to differ on identical input in Step 2 (see CLAUDE.md).
+EXPECTED_REPLAY = {"cluster_features": "changed", "train_and_predict": "changed"}
+
 
 def load():
     X, y = make_classification(n_samples=1200, n_features=12, n_informative=6, n_classes=3, random_state=0)

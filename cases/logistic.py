@@ -18,6 +18,9 @@ EXPECTED_STAGE = "train_and_predict"
 EXPECTED_LABEL = "value change"
 EXPECT_PREDICTIONS_CHANGE = False
 
+# Replay answers for every stage that differs. Written 2026-12-28, before replay was first run.
+EXPECTED_REPLAY = {"train_and_predict": "changed"}
+
 
 def load():
     X, y = make_classification(n_samples=1200, n_features=12, n_informative=6, n_classes=3, random_state=0)

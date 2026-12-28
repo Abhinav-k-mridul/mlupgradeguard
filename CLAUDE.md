@@ -15,7 +15,11 @@ Do not claim that replay itself is new. Spot (2020), SkewGuard (2026) and Numeri
 ## Terms
 - **Stage:** one pipeline step, e.g. parse dates, scale, train and predict. Training and prediction count as ONE stage.
 - **Changed stage:** gives different output in the two versions for the SAME input, beyond normal variation.
+- **Changed only on upgraded data:** same output on the old input, different on the new input. A stage that fails in only one version counts as different.
 - **Affected stage:** differs only because its input differs.
+- **Not affected:** its input differs, but its output does not, also when replayed.
+- **Hidden change:** the stage changed, but its recorded outputs match, so comparing outputs misses it. Replay therefore covers every stage whose input OR output differs.
+- **Kind of a changed stage:** its most serious difference in either replay direction: representation only, value change, prediction change, or error in one version.
 
 ## Core idea
 Everything is built on one action: **run one stage, in one environment, on one saved input.**
@@ -64,7 +68,7 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 - [x] **2. Five test cases** in `cases/`. Done when all run without errors in old and new.
 - [x] **3. Store and worker.** Done when a stage run through the worker matches running it normally.
 - [x] **4. Record and compare.** Done when the date case shows differences and the no-change case shows none.
-- [ ] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found. Also check the logistic stage in the one-hot case.
+- [x] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found. Also check the logistic stage in the one-hot case.
 - [ ] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check. Also test whether stricter solver settings remove the extra logistic change in the KMeans case. Candidate settings come from two sources: defaults that changed between versions, and a small rules file of known changes from release notes. Suggest a fix only after testing that it restores the old result. If none works, report 'library identified' and do not guess.
 - [ ] **7. Pilot on 10 real notebooks**, stages marked by hand. Count silent changes and pipelines with more than one changed stage. STOP and review before Step 8.
 - [ ] **8. Automatic hooks (15-20 functions) and static analysis.**
@@ -79,12 +83,16 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 | One-hot encoding | one-hot stage, harmless | `pd.get_dummies` returns bool instead of uint8 |
 | Logistic regression | originally none; corrected 2026-12-28 to `train_and_predict`, value change, found by the tool | on identical input, probabilities differ by up to 0.00047; no prediction changes; cause unresolved |
 | K-nearest neighbours | none | control for false alarms, added 2026-12-28 to replace logistic regression. Chosen AFTER seeing its result: fine for testing the tool, but it must NOT count as evidence in the final evaluation |
+| KMeans + AdaBoost | both stages changed | first-divergence finds only KMeans; replay finds both |
+| Mixed dates + random forest | dates changed; forest changed only on upgraded data | old forest refuses missing values, new one accepts them |
 
 Set `random_state` everywhere. Each case is a list of stages, plus its expected answer.
 
 **Extra change found (KMeans case), cause unresolved.** On identical input, the logistic stage (`train_and_predict`) also differs between old and new: up to 0.007 in probability, 1 of 300 predictions. The original label (`cluster_features`) is kept.
 
-**Extra change to check in Step 5 (one-hot case).** The logistic stage (`train_and_predict`) also differs: up to 0.00036 in probability, no prediction changes. Its input differs in type too (`uint8` or `bool`), so Step 5 must show whether the stage changed or is only affected. The original label (`one_hot`) is kept.
+**Extra change found (one-hot case), cause unresolved.** The logistic stage (`train_and_predict`) also differs: up to 0.00036 in probability, no prediction changes. Step 5 showed that the stage itself changed: the difference is the same size on the old (`uint8`) and the new (`bool`) input. The original label (`one_hot`) is kept.
+
+**Case corrected 2026-12-28 (dates + forest).** The forest stage first also returned its month and weekday table, whose type changes from `int64` to `int32`, so replay rightly said "changed". The stage now returns only its model results. The expected answer was never edited.
 
 ## Rules
 1. Write the expected changed stages BEFORE running a case. Do not edit a label just because the tool disagrees; investigate, and note any correction.

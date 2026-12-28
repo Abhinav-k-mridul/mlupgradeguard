@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from guard import store
-from guard.compare import compare_data, compare_evidence
+from guard.compare import Failure, compare_data, compare_evidence, judge
 
 
 def diff(a, b, name="X"):
@@ -200,6 +200,27 @@ def check_worst_label_wins():
     a = {"X": np.array([1], "int32"), "predictions": np.array([1])}
     b = {"X": np.array([1], "int64"), "predictions": np.array([0])}
     assert evidence(a, a, b, b)["label"] == "prediction change"
+
+
+def judged(old_1, old_2, new_1, new_2):
+    differences, _ = judge({"old_1": old_1, "old_2": old_2, "new_1": new_1, "new_2": new_2})
+    return [(d["what"], d["label"]) for d in differences]
+
+
+def check_failure_in_one_version_is_a_difference():
+    fail, good = Failure("ValueError", "bad"), {"x": 1}
+    assert judged(fail, fail, good, good) == [("error", "error in one version")]
+    assert judged(good, good, fail, fail) == [("error", "error in one version")]
+
+
+def check_failure_that_does_not_repeat_is_normal_variation():
+    fail, good = Failure("ValueError", "bad"), {"x": 1}
+    assert judged(fail, good, good, good) == []
+
+
+def check_same_failure_in_both_versions_is_no_difference():
+    fail = Failure("ValueError", "bad")
+    assert judged(fail, fail, fail, fail) == []
 
 
 if __name__ == "__main__":

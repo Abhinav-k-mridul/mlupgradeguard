@@ -16,6 +16,12 @@ from guard.recorder import stage
 EXPECTED_STAGE = "parse_dates"
 EXPECT_PREDICTIONS_CHANGE = True
 
+# Replay answers for every stage that differs. Written 2026-12-28, before replay was first run.
+# date_features: pandas 2 returns months as int32 instead of int64 (data type only).
+# train_and_predict: logistic regression already differed on identical input in cases/logistic.py.
+EXPECTED_REPLAY = {"parse_dates": "changed", "date_features": "changed",
+                   "scale": "affected only", "train_and_predict": "changed"}
+
 FORMATS = ["%Y-%m-%d", "%d %b %Y", "%B %d, %Y"]  # none is ambiguous about day and month
 
 

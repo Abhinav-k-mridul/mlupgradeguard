@@ -31,6 +31,14 @@ def one_thread():
     return {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
 
 
+def run_module(environment, module, *arguments):
+    """Run one of the tool's own modules inside an environment, and stop if it fails."""
+    done = subprocess.run([str(python_path(environment)), "-m", module, *map(str, arguments)],
+                          cwd=PROJECT, env=one_thread(), capture_output=True, text=True, errors="replace")
+    if done.returncode != 0:
+        raise RuntimeError(f"{module} {' '.join(map(str, arguments))} failed in {environment}:\n{done.stderr}")
+
+
 def run_stage(environment, stage, input_folder, output_folder):
     """Run a stage, named like "cases.dates:parse_dates", and save its output.
 
@@ -50,9 +58,11 @@ def run_stage(environment, stage, input_folder, output_folder):
     if done.returncode == 0 and result.exists():
         return json.loads(result.read_text(encoding="utf-8"))
     # The process died before it could report, for example in a library's C code.
-    return {"ok": False, "settings": {}, "warnings": [], "error": {
+    crash = {"ok": False, "settings": {}, "warnings": [], "error": {
         "during": "running the worker", "type": "WorkerCrashed",
         "message": f"{stage} in {environment}: exit code {done.returncode}", "traceback": done.stderr}}
+    result.write_text(json.dumps(crash, indent=1), encoding="utf-8")
+    return crash
 
 
 # --- Inside the environment ---

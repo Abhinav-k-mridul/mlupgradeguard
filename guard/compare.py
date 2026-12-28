@@ -8,15 +8,15 @@ Runs inside the new environment, because old pandas cannot hold every type.
 """
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from guard import store
+from guard import LABELS, store
 
 TOLERANCE = 1e-6  # numbers closer than this count as equal (CLAUDE.md, rule 13)
-LABELS = ["same", "representation only", "value change", "prediction change"]  # mildest first
 
 
 # --- Whole recording: decide what is beyond normal variation ---
@@ -29,31 +29,89 @@ def compare_evidence(folder):
     result = []
     for steps in zip(*runs.values()):
         step = dict(zip(runs, steps))
-        data = _made_by_stage({run: (store.load(folder / s["input"]), store.load(folder / s["output"]))
-                               for run, s in step.items()})
-        between = [_by_key(compare_data(data[old], data[new]))
-                   for old in ("old_1", "old_2") for new in ("new_1", "new_2")]
-        within = [_by_key(compare_data(data["old_1"], data["old_2"])),
-                  _by_key(compare_data(data["new_1"], data["new_2"]))]
-        differences = []
-        for key, difference in between[0].items():
-            smallest = min(pair[key]["size"] if key in pair else 0 for pair in between)
-            normal = max(pair[key]["size"] if key in pair else 0 for pair in within)
-            # A change is claimed only if EVERY old/new pair differs by more
-            # than any two runs of the same version do.
-            if smallest > normal:
-                differences.append(difference)
+        data = {run: (store.load(folder / s["input"]), store.load(folder / s["output"])) for run, s in step.items()}
+        input_differences, _ = judge({run: before for run, (before, _) in data.items()})
+        differences, normal_variation = judge(_made_by_stage(data))
         result.append({
             "stage": step["old_1"]["stage"],
             "label": max([d["label"] for d in differences], key=LABELS.index, default="same"),
+            "input_differs": bool(input_differences),
             "differences": differences,
-            "normal_variation": [{**d, "version": version} for version, pair in zip(("old", "new"), within)
-                                 for d in pair.values()],
+            "normal_variation": normal_variation,
             "settings": step["old_1"]["settings"],
             "warnings": {version: _all_warnings(step[f"{version}_1"], step[f"{version}_2"])
                          for version in ("old", "new")},
         })
     return result
+
+
+def judge(data):
+    """Compare two old and two new outputs. Returns the differences beyond normal
+    variation, and the normal variation itself. Used for recordings and replays."""
+    between = [_by_key(_compare_outcomes(data[old], data[new]))
+               for old in ("old_1", "old_2") for new in ("new_1", "new_2")]
+    within = {version: _by_key(_compare_outcomes(data[f"{version}_1"], data[f"{version}_2"]))
+              for version in ("old", "new")}
+    differences = []
+    for key, difference in between[0].items():
+        smallest = min(pair[key]["size"] if key in pair else 0 for pair in between)
+        normal = max(pair[key]["size"] if key in pair else 0 for pair in within.values())
+        # A change is claimed only if EVERY old/new pair differs by more
+        # than any two runs of the same version do.
+        if smallest > normal:
+            differences.append(difference)
+    return differences, [{**d, "version": version} for version, pair in within.items() for d in pair.values()]
+
+
+@dataclass
+class Failure:
+    """The outcome of a stage that stopped with an error instead of giving data."""
+    type: str
+    message: str
+
+
+def _compare_outcomes(old, new):
+    failed = [isinstance(outcome, Failure) for outcome in (old, new)]
+    if all(failed):
+        return []  # neither gives a result
+    if any(failed):
+        version, failure = ("old", old) if failed[0] else ("new", new)
+        reason = failure.message.strip().split("\n")[0]
+        return [_difference("stage", "error", "error in one version", 1,
+                            f"{version} fails with {failure.type}: {reason}")]
+    return compare_data(old, new)
+
+
+# --- Replays: the same rule, with both versions on the same input ---
+
+def compare_replays(folder):
+    """Add the differences to every replayed stage in replay.json."""
+    folder = Path(folder)
+    stages = json.loads((folder / "replay.json").read_text(encoding="utf-8"))
+    for stage in stages:
+        for side in ("on_old_input", "on_new_input"):
+            stage[side].update(_compare_replay(folder, stage[side]))
+    (folder / "replay.json").write_text(json.dumps(stages, indent=1), encoding="utf-8")
+
+
+def _compare_replay(folder, side):
+    given = store.load(folder / side["input"])
+    outcomes = {}
+    for run, output in side["outputs"].items():
+        result = json.loads((folder / output / "result.json").read_text(encoding="utf-8"))
+        error = result["error"]
+        if error is None:
+            outcomes[run] = store.load(folder / output)
+        elif error["during"] in ("running the stage", "running the worker"):
+            outcomes[run] = Failure(error["type"], error["message"])
+        else:
+            # The stage itself never ran, or its result could not be saved. That
+            # is a limit of this tool, not a change in the stage.
+            return {"differences": None, "normal_variation": [],
+                    "problem": f"{run} failed while {error['during']}: {error['type']}: {error['message']}"}
+    worked = {run: (given, data) for run, data in outcomes.items() if not isinstance(data, Failure)}
+    differences, normal_variation = judge({**outcomes, **(_made_by_stage(worked) if worked else {})})
+    return {"differences": differences, "normal_variation": normal_variation, "problem": None}
 
 
 def _by_key(differences):
@@ -244,6 +302,8 @@ def _rearranged(a, b):
     return ""
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[2:] == ["replay"]:
+    compare_replays(sys.argv[1])
+elif __name__ == "__main__":
     comparison = compare_evidence(sys.argv[1])
     (Path(sys.argv[1]) / "comparison.json").write_text(json.dumps(comparison, indent=1), encoding="utf-8")

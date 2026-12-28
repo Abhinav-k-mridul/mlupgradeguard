@@ -17,7 +17,7 @@ from pathlib import Path
 from guard.environments import python_path
 from guard.worker import one_thread, run_stages
 
-CASES = ["dates", "kmeans", "adaboost", "one_hot", "logistic", "knn"]
+CASES = ["dates", "kmeans", "adaboost", "one_hot", "logistic", "knn", "kmeans_adaboost", "dates_forest"]
 PROJECT = Path(__file__).resolve().parent.parent
 
 
@@ -71,7 +71,7 @@ def kind(changed, stage, found):
 
 
 def main():
-    print(f"{'case':10s}{'expected stage':19s}{'old acc':>8s}{'new acc':>9s}{'changed':>9s}"
+    print(f"{'case':17s}{'expected stage':19s}{'old acc':>8s}{'new acc':>9s}{'changed':>9s}"
           f"{'rerun old/new':>15s}  {'kind':18s}warnings old/new")
     notes = []
     for name in CASES:
@@ -84,7 +84,7 @@ def main():
         variation = " / ".join(f"{percent_changed(a['predictions'], b['predictions']):.1f}%"
                                for a, b in ((old, old2), (new, new2)))
         label = kind(changed, old["expected_stage"], old["warnings"] + new["warnings"])
-        print(f"{name:10s}{old['expected_stage'] or 'none':19s}{old['accuracy']:8.3f}{new['accuracy']:9.3f}"
+        print(f"{name:17s}{old['expected_stage'] or 'none':19s}{old['accuracy']:8.3f}{new['accuracy']:9.3f}"
               f"{changed:8.1f}%{variation:>15s}  {label:18s}{len(old['warnings'])} / {len(new['warnings'])}")
         for version, result in (("old", old), ("new", new)):
             notes += [f"{name}, {version}, {w['stage']}: {w['category']}: {w['message']}" for w in result["warnings"]]
