@@ -12,7 +12,8 @@ from pathlib import Path
 
 from guard import LABELS
 from guard.causes import find_causes, show_causes
-from guard.impact import measure_impact, show_accuracy, show_complete, show_effect, show_impact
+from guard.definitions import outcome, silence
+from guard.impact import measure_impact, show_complete, show_effect, show_impact, show_metric
 from guard.recorder import record
 from guard.replay import SIDES, count_kinds, replay
 from guard.worker import PROJECT, run_module
@@ -85,24 +86,31 @@ def summary(results):
 def report(name, replayed, causes, impact):
     """One row per changed stage. A stage's own change (on the same input) and its effect
     on the final predictions (with only this stage in new) are different things."""
-    rows = [["changed stage", "own change", "effect on final predictions", "effect on accuracy", "cause"]]
+    rows = [["changed stage", "own change", "effect on final predictions", f"effect on {impact['metric'] or 'metric'}",
+             "material", "silent or warned", "cause"]]
     causes = {cause["stage"]: cause for cause in causes}
     alone = {c["stages"][0]: c for c in impact["combinations"] if len(c["stages"]) == 1}
+    material = {s["stage"]: s["material"] for s in impact["stages"]}
     for stage in replayed["stages"]:
         if not stage["kind"]:
             continue
         own = next(d for side in SIDES for d in stage[side]["differences"] or [] if d["label"] == stage["kind"])
-        cause, effect = causes[stage["stage"]], alone[stage["stage"]]
+        cause, effect = causes.get(stage["stage"]), alone[stage["stage"]]
         rows.append([f"{stage['number']} {stage['stage']}", f"{stage['kind']}: {own['item']}, {own['detail']}",
-                     show_effect(effect, impact["total"]), show_accuracy(effect, impact["total"]),
-                     ": ".join(filter(None, [cause["status"], cause["library"], cause["setting"]]))])
+                     show_effect(effect, impact["total"]), show_metric(effect, impact),
+                     {True: "yes", False: "no", None: "cannot be measured"}[material[stage["stage"]]],
+                     silence(stage["warnings"]),
+                     ": ".join(filter(None, [cause["status"], cause["library"], cause["setting"]])) if cause else "not looked for"])
     widths = [max(len(row[i]) for row in rows) + 3 for i in range(len(rows[0]))]
     lines = [f"REPORT {name}"]
     if len(rows) > 1:
         lines += ["  " + "".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip() for row in rows]
     lines += [f"  {cause['fix']} restores the old result of stage {cause['number']}"
               for cause in causes.values() if cause["fix"]]
-    return "\n".join([*lines, "  " + show_complete(impact)])
+    code, silent = outcome(replayed["stages"], impact["upgrade"]["predictions_changed"], impact["total"],
+                           [name for name, answer in material.items() if answer])
+    effect = "" if impact["total"] is None else f"; final predictions changed: {show_effect(impact['upgrade'], impact['total'])}"
+    return "\n".join([*lines, "  " + show_complete(impact), f"  outcome: {code}{f', {silent}' if silent else ''}{effect}"])
 
 
 def analyse(pipeline):

@@ -1,8 +1,13 @@
 """Module 8: Impact. How much does each changed stage affect the final result?
 
-Runs the pipeline again with some changed stages in new and ALL others in old,
-for every combination of up to four changed stages. The old output is never
-pasted back in: that would also erase every earlier change.
+Runs the pipeline again with some changed stages in new and ALL others in old:
+every combination of up to four changed stages. With more than four, each one
+alone, all except one, and all together. The old output is never pasted back in:
+that would also erase every earlier change.
+
+A stage changes the final result materially if switching it alone to new, or
+switching only it back to old, changes at least 1% of the final predictions or
+causes an error (guard/definitions.py, from evaluation/PILOT.md).
 
 Completeness check: switching all changed stages together must reproduce the
 full upgrade's result. If it does not, a changed stage was missed. If EVERY stage
@@ -14,10 +19,11 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations
 from pathlib import Path
 
+from guard.definitions import changed_predictions, final_predictions, materially_changed
 from guard.recorder import RUNS
 from guard.worker import run_module, run_stage
 
-LIMIT = 4  # with more changed stages, only "each alone" and "all together" are run
+LIMIT = 4  # up to this many changed stages, every combination is run
 
 
 def measure_impact(folder, changed=None, save_as="impact.json"):
@@ -32,7 +38,7 @@ def measure_impact(folder, changed=None, save_as="impact.json"):
     combos = combinations_to_run(changed)
     versions = {combo: tuple("new" if i in combo else "old" for i in range(1, len(functions) + 1)) for combo in combos}
     final = _run_all(folder, functions, runs, set(versions.values()))
-    impact = {"changed": list(names.values()),
+    impact = {"task": _read(folder / "task.json"), "changed": list(names.values()),
               "every_stage_switched": len(changed) == len(functions),
               "recorded": {run: steps[-1]["output"] for run, steps in runs.items()},
               "combinations": [{"stages": [names[i] for i in combo], **final[versions[combo]]} for combo in combos]}
@@ -52,7 +58,8 @@ def measure_impact(folder, changed=None, save_as="impact.json"):
 
 
 def combinations_to_run(changed):
-    sizes = range(1, len(changed) + 1) if len(changed) <= LIMIT else (1, len(changed))
+    n = len(changed)
+    sizes = range(1, n + 1) if n <= LIMIT else (1, n - 1, n)
     return [combo for size in sizes for combo in combinations(changed, size)]
 
 
@@ -100,22 +107,29 @@ def _measure(folder, name):
     from guard.compare import judge
 
     impact = _read(Path(folder) / name)
+    task = impact["task"]
     recorded = {run: store.load(Path(folder) / output) for run, output in impact["recorded"].items()}
     base = recorded["old_1"]
-    impact["total"] = len(base["predictions"]) if "predictions" in base else None
-    impact["old_correct"] = _correct(base)
-    impact["upgrade"] = _effect(base, recorded["new_1"])
-    impact["variation"] = {v: _effect(recorded[f"{v}_1"], recorded[f"{v}_2"])["predictions_changed"] for v in ("old", "new")}
+    impact["total"] = None if final_predictions(base) is None else len(final_predictions(base))
+    impact["old_correct"] = _correct(base, task)
+    impact["metric"], impact["metric_old"] = _metric(base, task)
+    impact["metric_new"] = _metric(recorded["new_1"], task)[1]
+    impact["upgrade"] = _effect(base, recorded["new_1"], task)
+    impact["variation"] = {v: _effect(recorded[f"{v}_1"], recorded[f"{v}_2"], task)["predictions_changed"]
+                           for v in ("old", "new")}
     everything = base  # if no stage changed, old itself must equal new
+    finals = {(): (base, None)}  # stages in new: (final data, error)
     for combo in impact["combinations"]:
         data = None if combo["error"] else store.load(Path(folder) / combo["output"])
-        combo.update(_effect(base, data))
+        combo.update(_effect(base, data, task))
+        finals[tuple(combo["stages"])] = (_only_final(data), combo["error"])
         if combo["stages"] == impact["changed"]:
             everything = data
+    impact["stages"] = [_one_stage(stage, impact, finals) for stage in impact["changed"]]
     if everything is None:
         impact["incomplete_because"] = [impact["combinations"][-1]["error"]]
     else:
-        differences, _ = judge({**recorded, "old_1": everything, "old_2": everything})
+        differences, _ = judge({**recorded, "old_1": everything, "old_2": everything}, task)
         impact["incomplete_because"] = [f"{d['item']}, {d['what']}: {d['detail']}" for d in differences]
     impact["complete"] = not impact["incomplete_because"]
     impact["completeness"] = "FAILED" if not impact["complete"] else \
@@ -123,26 +137,75 @@ def _measure(folder, name):
     (Path(folder) / name).write_text(json.dumps(impact, indent=1), encoding="utf-8")
 
 
-def _effect(base, data):
-    """Compare final results with the all-old run. None means it cannot be measured."""
+def _only_final(data):
+    """What is needed to compare final results, so that large tables need not stay in memory."""
+    return data and {name: data[name] for name in ("predictions", "probabilities", "targets", "metric") if name in data}
+
+
+def _one_stage(stage, impact, finals):
+    """The effect of one changed stage in both directions: alone in new, and, starting from
+    all changed stages in new, only this one back in old."""
+    alone, error = finals[(stage,)]
+    together, _ = finals[tuple(impact["changed"])]
+    without, without_error = finals[tuple(s for s in impact["changed"] if s != stage)]
+    alone = {"error": error, **_effect(finals[()][0], alone, impact["task"])}
+    back = {"error": without_error, **_effect(together, without, impact["task"])}
+    return {"stage": stage, "alone": alone, "switched_back": back,
+            "material": impact["total"] and materially_changed(alone, back, impact["total"])}
+
+
+def _effect(base, data, task):
+    """Compare two final results. None means it cannot be measured."""
     import numpy as np
 
-    effect = {"predictions_changed": None, "correct_change": None, "probability_change": None}
-    if data is None or "predictions" not in base or len(data["predictions"]) != len(base["predictions"]):
+    effect = {"predictions_changed": None, "correct_change": None, "probability_change": None,
+              "largest_change": None, "metric_change": None}
+    if base is None or data is None:
         return effect
-    effect["predictions_changed"] = int((np.asarray(base["predictions"]) != np.asarray(data["predictions"])).sum())
-    if _correct(base) is not None:
-        effect["correct_change"] = _correct(data) - _correct(base)
-    if "probabilities" in base and base["probabilities"].shape == data["probabilities"].shape:
-        effect["probability_change"] = float(np.abs(base["probabilities"] - data["probabilities"]).max())
+    old, new = final_predictions(base), final_predictions(data)
+    if old is None or new is None or old.shape != new.shape:
+        return effect
+    effect["predictions_changed"] = int(changed_predictions(old, new, task).sum())
+    if _correct(base, task) is not None:
+        effect["correct_change"] = _correct(data, task) - _correct(base, task)
+    if "probabilities" in base and "probabilities" in data and np.shape(base["probabilities"]) == np.shape(data["probabilities"]):
+        gap = np.abs(np.asarray(base["probabilities"]) - np.asarray(data["probabilities"]))
+        effect["probability_change"] = float(gap.max())
+    if task["task"] == "regression":
+        effect["largest_change"] = float(np.nanmax(np.abs(old.astype(float) - new.astype(float))))
+    before, after = _metric(base, task)[1], _metric(data, task)[1]
+    if before is not None and after is not None:
+        effect["metric_change"] = after - before
     return effect
 
 
-def _correct(data):
-    """Number of right predictions, if the model stage saved the true answers as "targets"."""
-    if "predictions" not in data or "targets" not in data:
+def _correct(data, task):
+    """Number of right classes, if the model stage saved the true answers as "targets"."""
+    predictions = final_predictions(data)
+    if predictions is None or "targets" not in data or task["task"] == "regression":
         return None
-    return int((data["predictions"] == data["targets"]).sum())
+    return int((predictions == _flat(data["targets"])).sum())
+
+
+def _metric(data, task):
+    """The notebook's own score if it saved one as "metric", else accuracy or RMSE if the
+    true answers are known. Otherwise it is not available: never guessed."""
+    import numpy as np
+
+    if "metric" in data:
+        return "the notebook's own metric", float(data["metric"])
+    predictions = final_predictions(data)
+    if predictions is None or "targets" not in data:
+        return None, None
+    if task["task"] == "classification":
+        return "accuracy", _correct(data, task) / len(predictions)
+    return "RMSE", float(np.sqrt(np.mean((predictions.reshape(-1).astype(float) - _flat(data["targets"])) ** 2)))
+
+
+def _flat(values):
+    import numpy as np
+
+    return np.asarray(values).reshape(-1)
 
 
 # --- Printing ---
@@ -157,32 +220,44 @@ def show_effect(effect, total):
     text = f"{changed} of {total} ({100 * changed / total:.1f}%)"
     if effect["probability_change"]:
         text += f", probabilities by up to {effect['probability_change']:.2g}"
+    if effect["largest_change"]:
+        text += f", values by up to {effect['largest_change']:.3g}"
     return text
 
 
-def show_accuracy(effect, total):
-    change = effect["correct_change"]
-    return "-" if change is None else f"{100 * change / total:+.1f} points"
+def show_metric(effect, impact):
+    """The change in the metric. Accuracy is shown in points, so 1 point is 1% of the predictions."""
+    if effect["metric_change"] is None:
+        return "cannot be measured" if impact["metric"] else "not available"
+    if impact["metric"] == "accuracy":
+        return f"{100 * effect['correct_change'] / impact['total']:+.1f} points"
+    return f"{effect['metric_change']:+.3g}"
 
 
 def show_impact(impact):
     total = impact["total"]
     if total is None:
         return "  impact: the pipeline makes no predictions"
-    accuracy = "" if impact["old_correct"] is None else f", accuracy in old {impact['old_correct'] / total:.3f}"
-    lines = [f"  impact on the final result ({total} predictions{accuracy}); listed stages in new, all others in old"]
+    metric = impact["metric"] or "metric"
+    in_old = f"{metric} in old {impact['metric_old']:.3f}" if impact["metric"] else "metric not available"
+    lines = [f"  impact on the final result ({total} predictions, {in_old}); listed stages in new, all others in old"]
     for combo in impact["combinations"]:
         name = " + ".join(combo["stages"])
         if combo["error"]:
             lines.append(f"      {name}: ERROR, {combo['error']}")
             continue
         lines.append(f"      {name}: predictions changed {show_effect(combo, total)}; "
-                     f"accuracy {show_accuracy(combo, total)}")
+                     f"{metric} {show_metric(combo, impact)}")
         if len(combo["stages"]) > 1:
-            lines.append(f"          adds up? predictions: {_show_sum(combo['predictions_sum'], combo['predictions_changed'])}; "
-                         f"right answers: {_show_sum(combo['correct_sum'], combo['correct_change'])}")
+            line = f"          adds up? predictions: {_show_sum(combo['predictions_sum'], combo['predictions_changed'])}"
+            if impact["old_correct"] is not None:
+                line += f"; right answers: {_show_sum(combo['correct_sum'], combo['correct_change'])}"
+            lines.append(line)
+    if len(impact["stages"]) > 1:
+        lines += [f"      only {s['stage']} switched back to old: predictions changed {show_effect(s['switched_back'], total)}"
+                  for s in impact["stages"]]
     lines.append(f"      full upgrade: predictions changed {show_effect(impact['upgrade'], total)}; "
-                 f"accuracy {show_accuracy(impact['upgrade'], total)}")
+                 f"{metric} {show_metric(impact['upgrade'], impact)}")
     if any(impact["variation"].values()):
         lines.append(f"      normal variation: old {impact['variation']['old']}, new {impact['variation']['new']} predictions")
     return "\n".join(lines)

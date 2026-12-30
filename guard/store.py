@@ -14,6 +14,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import sparse
+
+# Sparse matrices keep only the cells that are not zero. These are the arrays that hold them.
+SPARSE = {"csr": ("data", "indices", "indptr"), "csc": ("data", "indices", "indptr"), "coo": ("data", "row", "col")}
 
 # Missing values that JSON has no word for. A real text "NaT" is saved with
 # quotes, so it cannot be confused with these.
@@ -47,7 +51,12 @@ def _describe(value, name, arrays):
     if type(value) is pd.Series:
         return {"kind": "series", "label": _label(value.name, name),
                 "index": _describe_index(value.index, name, arrays), "values": _add_column(value, name, arrays)}
+    if sparse.issparse(value) and value.format in SPARSE and value.ndim == 2:
+        return {"kind": "sparse", "type": type(value).__name__, "shape": [int(n) for n in value.shape],
+                "parts": [_add_array(getattr(value, part), name, arrays) for part in SPARSE[value.format]]}
     if type(value) is pd.DataFrame:
+        if isinstance(value.columns, pd.CategoricalIndex):
+            raise TypeError(f"cannot save {name!r}: column names that are categories are not supported")
         return {"kind": "table", "labels": [_label(c, name) for c in value.columns],
                 "labels_name": _label(value.columns.name, name),
                 "index": _describe_index(value.index, name, arrays),
@@ -71,11 +80,13 @@ def _rebuild(item, arrays):
         return _get_array(item, arrays)
     if kind == "number":
         return _get_array(item, arrays)[()]
+    if kind == "sparse":
+        return _rebuild_sparse(item, [_get_array(part, arrays) for part in item["parts"]])
     index = _rebuild_index(item["index"], arrays)
     if kind == "series":
-        return _kept(pd.Series, _get_array(item["values"], arrays), index=index, name=item["label"])
+        return _kept(pd.Series, _get_column(item["values"], arrays), index=index, name=item["label"])
     # Number the columns first, so that two columns may share a name.
-    table = pd.DataFrame({i: _kept(pd.Series, _get_array(c, arrays), index=index)
+    table = pd.DataFrame({i: _kept(pd.Series, _get_column(c, arrays), index=index)
                           for i, c in enumerate(item["columns"])}, index=index)
     table.columns = pd.Index(item["labels"], name=item["labels_name"])
     return table
@@ -93,15 +104,47 @@ def _describe_index(index, name, arrays):
 def _rebuild_index(item, arrays):
     if "range" in item:
         return pd.RangeIndex(*item["range"], name=item["label"])
-    return _kept(pd.Index, _get_array(item["values"], arrays), name=item["label"])
+    return _kept(pd.Index, _get_column(item["values"], arrays), name=item["label"])
+
+
+def _rebuild_sparse(item, parts):
+    build = getattr(sparse, item["type"])
+    if item["type"].startswith("coo"):
+        data, row, col = parts
+        return build((data, (row, col)), shape=item["shape"])
+    matrix = build(tuple(parts), shape=item["shape"])
+    matrix.indices, matrix.indptr = parts[1:]  # SciPy may have shortened their type
+    return matrix
+
+
+# --- Columns ---
+
+def _add_column(column, name, arrays):
+    """A column of a table, or row labels, or the list of categories of such a column."""
+    if isinstance(column.dtype, pd.CategoricalDtype):
+        values = column.cat if isinstance(column, pd.Series) else column
+        return {"category": _describe_index(values.categories, f"{name}, categories", arrays),
+                "ordered": bool(values.ordered), "codes": _add_array(np.asarray(values.codes), name, arrays)}
+    if isinstance(column.dtype, pd.IntervalDtype):  # ranges, made by pd.cut and pd.qcut
+        ranges = column.array
+        return {"closed": ranges.closed, "left": _add_column(ranges.left, name, arrays),
+                "right": _add_column(ranges.right, name, arrays)}
+    if not isinstance(column.dtype, np.dtype):  # Int64, dates with a time zone
+        raise TypeError(f"cannot save {name}: column type {column.dtype} is not supported")
+    return _add_array(column.to_numpy(), name, arrays)
+
+
+def _get_column(item, arrays):
+    if "category" in item:
+        kind = pd.CategoricalDtype(_rebuild_index(item["category"], arrays), ordered=item["ordered"])
+        return pd.Categorical.from_codes(_get_array(item["codes"], arrays), dtype=kind)
+    if "closed" in item:
+        left, right = (_kept(pd.Index, _get_column(item[side], arrays)) for side in ("left", "right"))
+        return pd.arrays.IntervalArray.from_arrays(left, right, closed=item["closed"])
+    return _get_array(item, arrays)
 
 
 # --- Arrays ---
-
-def _add_column(column, name, arrays):
-    if not isinstance(column.dtype, np.dtype):  # category, Int64, dates with a time zone
-        raise TypeError(f"cannot save {name}: column type {column.dtype} is not supported")
-    return _add_array(column.to_numpy(), name, arrays)
 
 
 def _add_array(array, name, arrays):

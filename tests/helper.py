@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import sparse
 
 from guard import store
 
@@ -41,9 +42,39 @@ def sample():
         "dates": np.array(["2023-01-15", "NaT"], dtype="datetime64[ns]"),
         "gaps": np.array(["2023-01-15", "NaT"], dtype="datetime64[ns]") - np.datetime64("2023-01-01", "ns"),
         "objects": np.array([["a", None], [1, False]], dtype=object),
+        "sparse_csr": sparse.csr_matrix(np.array([[0, 1.5, 0], [np.nan, 0, 2]])),
+        "sparse_csc": sparse.csc_matrix(np.array([[0, 1], [3, 0]], dtype="int32")),
+        "sparse_coo": sparse.coo_matrix(([1.0, 2.0, 5.0], ([0, 0, 1], [1, 1, 0])), shape=(3, 4)),  # a cell given twice
+        "sparse_array": sparse.csr_array(np.eye(3, dtype="float32")),
+        "sparse_wide_index": wide_index(),
+        "sparse_zero_kept": sparse.csr_matrix((np.array([0.0, 7.0]), np.array([0, 1]), np.array([0, 2])), shape=(1, 2)),
+        "categories": categories(),
+        "category_series": pd.Series(["b", "a", None], dtype=pd.CategoricalDtype(["b", "a", "unused"], ordered=True), name="t"),
+        "category_rows": pd.DataFrame({"n": [1, 2]}, index=pd.CategoricalIndex(["x", "y"], name="group")),
         "one_number": np.float64(0.1),
         "settings": {"n_init": 10, "algorithm": None, "tol": 1e-4, "names": ["a", "b"], "on": True},
     }
+
+
+def wide_index():
+    matrix = sparse.csr_matrix(np.eye(2))
+    matrix.indices, matrix.indptr = matrix.indices.astype("int64"), matrix.indptr.astype("int64")
+    return matrix
+
+
+def categories():
+    """Every kind of category seen in notebooks. pd.cut and pd.qcut make ranges."""
+    ages = [1.0, 25.5, np.nan, 80.0]
+    return pd.DataFrame({
+        "text": pd.Categorical(["S", None, "C", "S"]),
+        "order": pd.Categorical(["low", "high", "low", "mid"], categories=["low", "mid", "high"], ordered=True),
+        "number": pd.Categorical([3, 1, 2, 1]),
+        "decimal": pd.Categorical([0.5, np.nan, 1.5, 0.5]),
+        "date": pd.Categorical(pd.to_datetime(["2023-01-15", "2023-01-16", "2023-01-15", None])),
+        "range": pd.cut(pd.Series(ages), 4),
+        "range_left": pd.cut(pd.Series(ages), [0, 18, 100], right=False),
+        "flag": pd.Categorical([True, False, True, None]),
+    })
 
 
 def assert_same(a, b, where):
@@ -54,10 +85,24 @@ def assert_same(a, b, where):
         assert [type(c) for c in a.columns] == [type(c) for c in b.columns], where
         assert_same(a.index, b.index, f"{where} index")
         for i in range(a.shape[1]):
-            assert_same(a.iloc[:, i].to_numpy(), b.iloc[:, i].to_numpy(), f"{where} column {i}")
+            assert_same(a.iloc[:, i].array, b.iloc[:, i].array, f"{where} column {i}")
     elif isinstance(a, (pd.Series, pd.Index)):
         assert a.name == b.name, where
+        assert_same(a.array, b.array, where)
+    elif isinstance(a, pd.Categorical):
+        assert a.ordered == b.ordered, where
+        assert_same(a.categories, b.categories, f"{where} categories")
+        assert_same(np.asarray(a.codes), np.asarray(b.codes), f"{where} codes")
+    elif isinstance(a, pd.arrays.IntervalArray):
+        assert a.closed == b.closed, where
+        assert_same(a.left, b.left, where)
+        assert_same(a.right, b.right, where)
+    elif isinstance(a, pd.api.extensions.ExtensionArray):  # what .array gives for a plain column
         assert_same(a.to_numpy(), b.to_numpy(), where)
+    elif sparse.issparse(a):
+        assert a.shape == b.shape, where
+        for part in ("data", "row", "col") if a.format == "coo" else ("data", "indices", "indptr"):
+            assert_same(getattr(a, part), getattr(b, part), f"{where} {part}")
     elif isinstance(a, np.ndarray):
         assert (a.dtype, a.shape) == (b.dtype, b.shape), f"{where}: {a.dtype} {a.shape}, {b.dtype} {b.shape}"
         if a.dtype == object:
@@ -79,7 +124,8 @@ def check(folder):
 
 def refuse(folder):
     """Things the store cannot keep exactly must be refused, not silently altered."""
-    for value in [pd.Series(["a"], dtype="category"), pd.DataFrame({"n": pd.array([1, None], dtype="Int64")}),
+    table = pd.DataFrame([[1, 2]], columns=pd.CategoricalIndex(["a", "b"]))  # would come back as plain names
+    for value in [sparse.lil_matrix((2, 2)), table, pd.DataFrame({"n": pd.array([1, None], dtype="Int64")}),
                   np.array([{"a": 1}], dtype=object), (1, 2), {1: "a"}, object()]:
         try:
             store.save(folder, {"thing": value})

@@ -5,6 +5,8 @@ from sklearn.ensemble import AdaBoostClassifier
 from cases.common import fit_and_predict, scale
 from guard.recorder import stage
 
+TASK = "classification"
+
 # Written before the case was first run.
 EXPECTED_STAGE = "train_and_predict"
 EXPECT_PREDICTIONS_CHANGE = True

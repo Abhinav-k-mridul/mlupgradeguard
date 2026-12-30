@@ -4,12 +4,22 @@ Marks pipeline functions with @stage, then runs every stage through the worker
 and keeps its input, output, settings and warnings. Each version runs twice,
 because two runs of the SAME version show how much results vary normally.
 
-A pipeline is a Python file with load(), which returns the input data, and
-STAGES, the list of marked functions. The evidence folder then holds:
+A pipeline is a Python file with
+
+    load()          returns the input data
+    STAGES          the list of marked functions
+    TASK            "classification" or "regression"
+    target(data)    regression only: the training target in the loaded data, in the
+                    form the notebook outputs (prices, not log prices)
+
+The last stage gives the final predictions as "predictions", or "probabilities".
+It may also give the true answers as "targets", or its own score as "metric".
+The evidence folder then holds:
 
     input/                      the data from load(), shared by all runs
     old_1/1_parse_dates/ ...    output of each stage (the next stage's input)
     old_1.json ...              the list of stages in one run
+    task.json                   what is predicted, and the target's standard deviation
 """
 import importlib
 import json
@@ -71,9 +81,25 @@ def _prepare(pipeline, folder, stages):
     unmarked = [f.__name__ for f in functions if not getattr(f, "is_stage", False)]
     if unmarked:
         raise SystemExit(f"unmarked functions {unmarked}: add @stage above them")
-    store.save(Path(folder) / "input", module.load())
+    data = module.load()
+    store.save(Path(folder) / "input", data)
+    (Path(folder) / "task.json").write_text(json.dumps(_task(module, data)), encoding="utf-8")
     names = [f"{f.__module__}:{f.__name__}" for f in functions]
     (Path(folder) / "stages.json").write_text(json.dumps(names), encoding="utf-8")
+
+
+def _task(module, data):
+    """What the pipeline predicts. It is never guessed: whole numbers may be classes or counts."""
+    task = getattr(module, "TASK", None)
+    if task == "classification":
+        return {"task": task}
+    if task != "regression":
+        raise SystemExit(f'{module.__name__} must set TASK = "classification" or "regression"')
+    if not hasattr(module, "target"):
+        raise SystemExit(f"{module.__name__} is a regression, so it needs a function target(data)")
+    import numpy as np
+
+    return {"task": task, "target_std": float(np.nanstd(np.asarray(module.target(data), dtype=float)))}
 
 
 if __name__ == "__main__":

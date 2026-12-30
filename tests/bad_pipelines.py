@@ -3,6 +3,8 @@ import numpy as np
 
 from guard.recorder import stage
 
+TASK = "classification"
+
 
 def load():
     return {"x": np.array([1.0])}

@@ -6,6 +6,8 @@ from cases.adaboost import train_and_predict
 from cases.common import scale
 from cases.kmeans import cluster_features, load  # load is used by the recorder
 
+TASK = "classification"
+
 # Written before the case was first run.
 EXPECTED_STAGE = "cluster_features"  # the first one
 EXPECT_PREDICTIONS_CHANGE = True

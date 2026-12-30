@@ -2,7 +2,9 @@
 
 1. Library: run the stage with only pandas, only scikit-learn, or only SciPy
    upgraded. A library is named only if it gives the new result by itself. If
-   none does, scikit-learn and SciPy are upgraded together.
+   none does, scikit-learn and SciPy are upgraded together. If that is not it
+   either, everything EXCEPT NumPy is upgraded: if the result is still the old
+   one, the change needs NumPy. Whether NumPy is enough alone cannot be tested.
 2. Setting: collect candidates (defaults that changed, and guard/rules.json) and
    test each one: the old value in new, and the new value in old.
 3. Status:
@@ -21,6 +23,8 @@ from guard.worker import run_module, run_stage
 
 ONLY = {"pandas": "only_pandas", "scikit-learn": "only_sklearn", "SciPy": "only_scipy"}
 PAIR = "scikit-learn + SciPy"  # environment sklearn_scipy
+ALL_BUT_NUMPY = "everything except NumPy"  # environment all_but_numpy
+NUMPY = "NumPy, alone or together with another library"
 RULES = json.loads((Path(__file__).parent / "rules.json").read_text(encoding="utf-8"))
 
 
@@ -34,10 +38,12 @@ def find_causes(folder):
     tests = _Tests(folder)
     plans = [_plan(tests, stage, functions[stage["number"] - 1], calls) for stage in changed]
     tests.run()
-    for stage, (libraries, _, _) in zip(changed, plans):  # the pair, only where no single library is enough
-        if not _able(tests, libraries):
-            libraries[PAIR] = _plan_library(tests, stage, functions[stage["number"] - 1], "sklearn_scipy")
-    tests.run()
+    # More libraries at once, only where fewer were not enough.
+    for name, environment in ((PAIR, "sklearn_scipy"), (ALL_BUT_NUMPY, "all_but_numpy")):
+        for stage, (libraries, _, _) in zip(changed, plans):
+            if not _able(tests, libraries):
+                libraries[name] = _plan_library(tests, stage, functions[stage["number"] - 1], environment)
+        tests.run()
     result = [_conclude(tests, stage, plan) for stage, plan in zip(changed, plans)]
     (folder / "causes.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     return result
@@ -121,8 +127,17 @@ def _plan_library(tests, stage, function, environment):
 
 
 def _able(tests, libraries):
-    """The libraries that give the new result by themselves."""
-    return [name for name, places in libraries.items() if tests.groups[places["new"]]["differences"] == []]
+    """The libraries, or the pair, that give the new result by themselves."""
+    return [name for name, places in libraries.items()
+            if name != ALL_BUT_NUMPY and tests.groups[places["new"]]["differences"] == []]
+
+
+def _needs_numpy(tests, libraries):
+    """With everything except NumPy upgraded, is the result still the old one, and not the new one?"""
+    if ALL_BUT_NUMPY not in libraries:
+        return False
+    to_new, to_old = (tests.groups[libraries[ALL_BUT_NUMPY][version]]["differences"] for version in ("new", "old"))
+    return bool(to_new) and to_old == []
 
 
 def _plan(tests, stage, function, calls):
@@ -154,6 +169,8 @@ def _conclude(tests, stage, plan):
     able = _able(tests, libraries)
     pair = PAIR if PAIR in able else None
     library = None if pair else " or ".join(able) or None  # "or": each gives the new result by itself
+    if _needs_numpy(tests, libraries):
+        library = NUMPY
     libraries = {name: _library_result(*(tests.groups[places[v]] for v in ("new", "old")))
                  for name, places in libraries.items()}
 
@@ -238,7 +255,8 @@ def show_causes(stages):
     for stage in stages:
         name = stage["library"] or "no tested library gives the new result, so none is named"
         lines.append(f"  cause of {stage['number']} {stage['stage']}: {stage['status']}: {name}")
-        lines += [f"      upgrading only {library}: {r['result']}" for library, r in stage["libraries"].items()]
+        lines += [f"      upgrading {'' if library == ALL_BUT_NUMPY else 'only '}{library}: {r['result']}"
+                  for library, r in stage["libraries"].items()]
         for s in stage["settings"]:
             shown = [repr(v["value"]) if v else "?" for v in (s["old"], s["new"])]
             lines.append(f"      setting {s['target'].split('.')[-1]}({s['argument']}), {shown[0]} -> {shown[1]}: "

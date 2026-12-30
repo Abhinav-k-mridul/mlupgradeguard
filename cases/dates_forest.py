@@ -11,6 +11,8 @@ from cases.common import fit_and_predict
 from cases.dates import load, parse_dates  # load is used by the recorder
 from guard.recorder import stage
 
+TASK = "classification"
+
 # Written before the case was first run.
 EXPECTED_STAGE = "parse_dates"  # the first one
 EXPECT_PREDICTIONS_CHANGE = True

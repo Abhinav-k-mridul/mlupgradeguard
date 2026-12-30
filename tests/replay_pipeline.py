@@ -7,6 +7,8 @@ import pandas as pd
 
 from guard.recorder import stage
 
+TASK = "classification"
+
 NEW = pd.__version__.startswith("2")
 
 

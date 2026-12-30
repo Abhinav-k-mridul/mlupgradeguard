@@ -136,6 +136,14 @@ def test_unmarked_stage_is_refused(tmp_path):
         record("tests.bad_pipelines", tmp_path, "UNMARKED")
 
 
+@pytest.mark.parametrize("pipeline,message", [
+    ("tests.no_task_pipeline", "TASK"), ("tests.no_target_pipeline", "target")])
+def test_pipeline_must_say_what_it_predicts(pipeline, message, tmp_path):
+    # Guessing would be wrong: predicted bike counts are whole numbers, but not classes.
+    with pytest.raises(RuntimeError, match=message):
+        record(pipeline, tmp_path)
+
+
 def test_failing_stage_is_reported(tmp_path):
     with pytest.raises(RuntimeError, match="(?s)broken failed in old_1.*bad value"):
         record("tests.bad_pipelines", tmp_path, "FAILING")

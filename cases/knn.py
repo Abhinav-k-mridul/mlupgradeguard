@@ -11,6 +11,8 @@ from sklearn.neighbors import KNeighborsClassifier
 from cases.common import fit_and_predict, scale
 from guard.recorder import stage
 
+TASK = "classification"
+
 # Written before the tool was run on this case, but after seeing the model's result (above).
 EXPECTED_STAGE = None
 EXPECT_PREDICTIONS_CHANGE = False

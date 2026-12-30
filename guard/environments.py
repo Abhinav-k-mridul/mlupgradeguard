@@ -23,6 +23,8 @@ ENVIRONMENTS = {
     "only_scipy": {**OLD, "scipy": NEW["scipy"]},
     # A pair, for changes that no single library reproduces.
     "sklearn_scipy": {**OLD, "scikit-learn": NEW["scikit-learn"], "scipy": NEW["scipy"]},
+    # The other way round: if only this one still gives the old result, NumPy is needed for the change.
+    "all_but_numpy": {**NEW, "numpy": OLD["numpy"]},
 }
 
 ROOT = Path(__file__).resolve().parent.parent / "envs"

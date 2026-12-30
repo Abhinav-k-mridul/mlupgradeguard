@@ -9,6 +9,8 @@ from sklearn.linear_model import LogisticRegression
 from cases.common import TRAIN, fit_and_predict, scale
 from guard.recorder import stage
 
+TASK = "classification"
+
 # Written before the case was first run.
 EXPECTED_STAGE = "cluster_features"
 EXPECT_PREDICTIONS_CHANGE = True

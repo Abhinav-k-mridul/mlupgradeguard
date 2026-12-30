@@ -17,7 +17,8 @@ from pathlib import Path
 from guard.environments import python_path
 from guard.worker import one_thread, run_stages
 
-CASES = ["dates", "kmeans", "adaboost", "one_hot", "logistic", "knn", "kmeans_adaboost", "dates_forest"]
+CASES = ["dates", "kmeans", "adaboost", "one_hot", "logistic", "knn", "kmeans_adaboost", "dates_forest",
+         "uint8_scaling"]
 PROJECT = Path(__file__).resolve().parent.parent
 
 

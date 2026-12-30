@@ -8,6 +8,8 @@ from sklearn.linear_model import LogisticRegression
 from cases.common import fit_and_predict, scale
 from guard.recorder import stage
 
+TASK = "classification"
+
 # Written before the case was first run.
 ORIGINAL_EXPECTED_STAGE = None
 

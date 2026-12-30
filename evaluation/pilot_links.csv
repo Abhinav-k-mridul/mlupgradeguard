@@ -1,0 +1,101 @@
+﻿source,order,votes,title,author,link,copy_note,collected
+Titanic,1,573182,Exercise: Arithmetic and Variables,alexisbcook,https://www.kaggle.com/code/alexisbcook/exercise-arithmetic-and-variables,,2026-12-30
+Titanic,2,62680,Titanic Tutorial,alexisbcook,https://www.kaggle.com/code/alexisbcook/titanic-tutorial,,2026-12-30
+Titanic,3,40185,Titanic Data Science Solutions,startupsci,https://www.kaggle.com/code/startupsci/titanic-data-science-solutions,,2026-12-30
+Titanic,4,15496,Introduction to Ensembling/Stacking in Python,arthurtok,https://www.kaggle.com/code/arthurtok/introduction-to-ensembling-stacking-in-python,,2026-12-30
+Titanic,5,14005,A Data Science Framework: To Achieve 99% Accuracy,ldfreeman3,https://www.kaggle.com/code/ldfreeman3/a-data-science-framework-to-achieve-99-accuracy,,2026-12-30
+Titanic,6,9268,Titanic competition w/ TensorFlow Decision Forests,gusthema,https://www.kaggle.com/code/gusthema/titanic-competition-w-tensorflow-decision-forests,,2026-12-30
+Titanic,7,7541,A Journey through Titanic,omarelgabry,https://www.kaggle.com/code/omarelgabry/a-journey-through-titanic,,2026-12-30
+Titanic,8,6378,An Interactive Data Science Tutorial,helgejo,https://www.kaggle.com/code/helgejo/an-interactive-data-science-tutorial,,2026-12-30
+Titanic,9,6350,EDA To Prediction(DieTanic),ash316,https://www.kaggle.com/code/ash316/eda-to-prediction-dietanic,,2026-12-30
+Titanic,10,6299,[py] T1-1. Expected Questions (IQR outliers; title in Korean),agileteam,https://www.kaggle.com/code/agileteam/py-t1-1-iqr-expected-questions,,2026-12-30
+Titanic,11,6027,Linear model and neural net from scratch,jhoward,https://www.kaggle.com/code/jhoward/linear-model-and-neural-net-from-scratch,,2026-12-30
+Titanic,12,6010,upura-kaggle-tutorial-01: first submission,sishihara,https://www.kaggle.com/code/sishihara/upura-kaggle-tutorial-01-first-submission,,2026-12-30
+Titanic,13,5823,Titanic Top 4% with ensemble modeling,yassineghouzam,https://www.kaggle.com/code/yassineghouzam/titanic-top-4-with-ensemble-modeling,,2026-12-30
+Titanic,14,5555,Titanic - Advanced Feature Engineering Tutorial,gunesevitan,https://www.kaggle.com/code/gunesevitan/titanic-advanced-feature-engineering-tutorial,,2026-12-30
+Titanic,15,5230,Titanic Survival Predictions (Beginner),nadintamer,https://www.kaggle.com/code/nadintamer/titanic-survival-predictions-beginner,,2026-12-30
+Titanic,16,4386,Titanic Project Example,kenjee,https://www.kaggle.com/code/kenjee/titanic-project-example,,2026-12-30
+Titanic,17,4163,python-kaggle-start-book-ch02_01,sishihara,https://www.kaggle.com/code/sishihara/python-kaggle-start-book-ch02-01,,2026-12-30
+Titanic,18,3612,How random forests really work,jhoward,https://www.kaggle.com/code/jhoward/how-random-forests-really-work,,2026-12-30
+Titanic,19,3527,Python for Data 1: Getting Started,hamelg,https://www.kaggle.com/code/hamelg/python-for-data-1-getting-started,,2026-12-30
+Titanic,20,3446,T2-1. Titanic Simple Baseline (title partly in Korean),agileteam,https://www.kaggle.com/code/agileteam/t2-1-titanic-simple-baseline,,2026-12-30
+House Prices,1,33784,Comprehensive data exploration with Python,pmarcelino,https://www.kaggle.com/code/pmarcelino/comprehensive-data-exploration-with-python,,2026-12-30
+House Prices,2,15974,House Prices Prediction using TFDF,gusthema,https://www.kaggle.com/code/gusthema/house-prices-prediction-using-tfdf,,2026-12-30
+House Prices,3,14401,Stacked Regressions : Top 4% on LeaderBoard,serigne,https://www.kaggle.com/code/serigne/stacked-regressions-top-4-on-leaderboard,,2026-12-30
+House Prices,4,13769,Exercise: Intro to AutoML,alexisbcook,https://www.kaggle.com/code/alexisbcook/exercise-intro-to-automl,,2026-12-30
+House Prices,5,7894,Handling Missing Values,dansbecker,https://www.kaggle.com/code/dansbecker/handling-missing-values,,2026-12-30
+House Prices,6,6745,Feature Engineering for House Prices,ryanholbrook,https://www.kaggle.com/code/ryanholbrook/feature-engineering-for-house-prices,,2026-12-30
+House Prices,7,5524,Regularized Linear Models,apapiu,https://www.kaggle.com/code/apapiu/regularized-linear-models,,2026-12-30
+House Prices,8,4100,[py] T1-4. Expected Questions (skew and kurtosis; title in Korean),agileteam,https://www.kaggle.com/code/agileteam/py-t1-4-expected-questions,,2026-12-30
+House Prices,9,3868,Submitting From A Kernel,dansbecker,https://www.kaggle.com/code/dansbecker/submitting-from-a-kernel,,2026-12-30
+House Prices,10,3755,Selecting and Filtering in Pandas,dansbecker,https://www.kaggle.com/code/dansbecker/selecting-and-filtering-in-pandas,,2026-12-30
+House Prices,11,3743,XGBoost,dansbecker,https://www.kaggle.com/code/dansbecker/xgboost,,2026-12-30
+House Prices,12,3499,Using Categorical Data with One Hot Encoding,dansbecker,https://www.kaggle.com/code/dansbecker/using-categorical-data-with-one-hot-encoding,,2026-12-30
+House Prices,13,2901,"Knowledge Graph & NLP Tutorial-(BERT,spaCy,NLTK)",pavansanagapati,https://www.kaggle.com/code/pavansanagapati/knowledge-graph-nlp-tutorial-bert-spacy-nltk,,2026-12-30
+House Prices,14,2696,A study on Regression applied to the Ames dataset,juliencs,https://www.kaggle.com/code/juliencs/a-study-on-regression-applied-to-the-ames-dataset,,2026-12-30
+House Prices,15,2588,#1 House Prices Solution [top 1%],jesucristo,https://www.kaggle.com/code/jesucristo/1-house-prices-solution-top-1,,2026-12-30
+House Prices,16,2562,Finding Your Files in Kaggle Kernels,dansbecker,https://www.kaggle.com/code/dansbecker/finding-your-files-in-kaggle-kernels,,2026-12-30
+House Prices,17,2453,How I made top 0.3% on a Kaggle competition,lavanyashukla01,https://www.kaggle.com/code/lavanyashukla01/how-i-made-top-0-3-on-a-kaggle-competition,,2026-12-30
+House Prices,18,2433,Detailed exploratory data analysis with python,ekami66,https://www.kaggle.com/code/ekami66/detailed-exploratory-data-analysis-with-python,,2026-12-30
+House Prices,19,2293,Practical Introduction to 10 Regression Algorithm,faressayah,https://www.kaggle.com/code/faressayah/practical-introduction-to-10-regression-algorithm,,2026-12-30
+House Prices,20,2123,House Prices EDA,dgawlik,https://www.kaggle.com/code/dgawlik/house-prices-eda,,2026-12-30
+Telco Customer Churn,1,3374,CUSTOMER CHURN PREDICTION,bhartiprasad17,https://www.kaggle.com/code/bhartiprasad17/customer-churn-prediction,,2026-12-30
+Telco Customer Churn,2,2242,Telecom Churn Prediction,bandiatindra,https://www.kaggle.com/code/bandiatindra/telecom-churn-prediction,,2026-12-30
+Telco Customer Churn,3,1866,Outlier!!! The Silent Killer,nareshbhat,https://www.kaggle.com/code/nareshbhat/outlier-the-silent-killer,,2026-12-30
+Telco Customer Churn,4,656,Telco Churn: EDA|CV Score (85%+)| F1 Score (80%+),tanmay111999,https://www.kaggle.com/code/tanmay111999/telco-churn-eda-cv-score-85-f1-score-80,,2026-12-30
+Telco Customer Churn,5,633,Telco Customer Churn || 80+% Accuracy,danishmubashar,https://www.kaggle.com/code/danishmubashar/telco-customer-churn-80-accuracy,,2026-12-30
+Telco Customer Churn,6,502,Telco Customer Churn,emineyetm,https://www.kaggle.com/code/emineyetm/telco-customer-churn,,2026-12-30
+Telco Customer Churn,7,422,Exploratory Analysis with Seaborn,jsaguiar,https://www.kaggle.com/code/jsaguiar/exploratory-analysis-with-seaborn,,2026-12-30
+Telco Customer Churn,8,329,XGBoost & LightGBM & Catboost - Imbalanced Data,kaanboke,https://www.kaggle.com/code/kaanboke/xgboost-lightgbm-catboost-imbalanced-data,,2026-12-30
+Telco Customer Churn,9,306,Telecom Churn Prediction Learning ML Models,mehmetisik,https://www.kaggle.com/code/mehmetisik/telecom-churn-prediction-learning-ml-models,,2026-12-30
+Telco Customer Churn,10,220,Churn Prediction: Telco Customer Churn,danwheble,https://www.kaggle.com/code/danwheble/churn-prediction-telco-customer-churn,,2026-12-30
+Telco Customer Churn,11,213,One Hot Encoding - everything you need to know,marcinrutecki,https://www.kaggle.com/code/marcinrutecki/one-hot-encoding-everything-you-need-to-know,,2026-12-30
+Telco Customer Churn,12,210,TS-7: Survival analysis,konradb,https://www.kaggle.com/code/konradb/ts-7-survival-analysis,copy of a private notebook,2026-12-30
+Telco Customer Churn,13,208,Customer Churn Prediction,mohamedelaziz,https://www.kaggle.com/code/mohamedelaziz/customer-churn-prediction,,2026-12-30
+Telco Customer Churn,14,203,CV AUC 0.91930 XGB&CB + Blend,artemevstafyev,https://www.kaggle.com/code/artemevstafyev/cv-auc-0-91930-xgb-cb-blend,copy of a private notebook,2026-12-30
+Telco Customer Churn,15,201,Logistic Regression from scratch - Python,jeppbautista,https://www.kaggle.com/code/jeppbautista/logistic-regression-from-scratch-python,,2026-12-30
+Telco Customer Churn,16,195,Insightful EDA Churn customers - Models pipeline,kabure,https://www.kaggle.com/code/kabure/insightful-eda-churn-customers-models-pipeline,,2026-12-30
+Telco Customer Churn,17,171,CatBoost-LightGBM-XGBoost Explained by SHAP,kaanboke,https://www.kaggle.com/code/kaanboke/catboost-lightgbm-xgboost-explained-by-shap,,2026-12-30
+Telco Customer Churn,18,170,Stacking classifier - ensemble for great results,marcinrutecki,https://www.kaggle.com/code/marcinrutecki/stacking-classifier-ensemble-for-great-results,,2026-12-30
+Telco Customer Churn,19,170,Churn Prediction I : EDA+Statistical Analysis,ahmedshahriarsakib,https://www.kaggle.com/code/ahmedshahriarsakib/churn-prediction-i-eda-statistical-analysis,,2026-12-30
+Telco Customer Churn,20,154,Customer Churn With Oversampling Techniques,arezoodahesh,https://www.kaggle.com/code/arezoodahesh/customer-churn-with-oversampling-techniques,,2026-12-30
+Heart Failure Prediction,1,1652,A Guide to any Classification Problem,durgancegaur,https://www.kaggle.com/code/durgancegaur/a-guide-to-any-classification-problem,,2026-12-30
+Heart Failure Prediction,2,1556,Heart Failure Prediction:CV Score(90%+)| 5 Models,tanmay111999,https://www.kaggle.com/code/tanmay111999/heart-failure-prediction-cv-score-90-5-models,,2026-12-30
+Heart Failure Prediction,3,681,Heart Disease Prediction Using 9 Models,fahadrehman07,https://www.kaggle.com/code/fahadrehman07/heart-disease-prediction-using-9-models,,2026-12-30
+Heart Failure Prediction,4,475,Heart Disease Prediction (Research Work),zohaib123,https://www.kaggle.com/code/zohaib123/heart-disease-prediction-research-work,,2026-12-30
+Heart Failure Prediction,5,444,Heart_Failure_Predict_8_Classification_Techniques,azizozmen,https://www.kaggle.com/code/azizozmen/heart-failure-predict-8-classification-techniques,,2026-12-30
+Heart Failure Prediction,6,342,Beginner Friendly CATBOOST with OPTUNA,kaanboke,https://www.kaggle.com/code/kaanboke/beginner-friendly-catboost-with-optuna,,2026-12-30
+Heart Failure Prediction,7,276,Heart Disease,aromadsouza,https://www.kaggle.com/code/aromadsouza/heart-disease,,2026-12-30
+Heart Failure Prediction,8,206,Voting Classifier for Better Results,marcinrutecki,https://www.kaggle.com/code/marcinrutecki/voting-classifier-for-better-results,,2026-12-30
+Heart Failure Prediction,9,196,Heart Disease Predictions with Shapley,kellibelcher,https://www.kaggle.com/code/kellibelcher/heart-disease-predictions-with-shapley,,2026-12-30
+Heart Failure Prediction,10,195,[Heart Disease] Could our model save lives?,ohseokkim,https://www.kaggle.com/code/ohseokkim/heart-disease-could-our-model-save-lives,,2026-12-30
+Heart Failure Prediction,11,186,HEART DISEASE EDA WITH 7 MACHINE LEARNING MODEL,akashkotal,https://www.kaggle.com/code/akashkotal/heart-disease-eda-with-7-machine-learning-model,,2026-12-30
+Heart Failure Prediction,12,175,Heart Failure Prediction | With Ensemble Models,arezoodahesh,https://www.kaggle.com/code/arezoodahesh/heart-failure-prediction-with-ensemble-models,,2026-12-30
+Heart Failure Prediction,13,167,GridSearchCV + KFold CV: The Right Way,marcinrutecki,https://www.kaggle.com/code/marcinrutecki/gridsearchcv-kfold-cv-the-right-way,,2026-12-30
+Heart Failure Prediction,14,165,Evaluation Metrics used in Machine Learning,pythonafroz,https://www.kaggle.com/code/pythonafroz/evaluation-metrics-used-in-machine-learning,,2026-12-30
+Heart Failure Prediction,15,159,Eda-heart-disease-prediction-ROC & PR Curve,pythonafroz,https://www.kaggle.com/code/pythonafroz/eda-heart-disease-prediction-roc-pr-curve,,2026-12-30
+Heart Failure Prediction,16,149,Heart Disease EDA & Prediction 7+ Models,chanchal24,https://www.kaggle.com/code/chanchal24/heart-disease-eda-prediction-7-models,,2026-12-30
+Heart Failure Prediction,17,146,Heart disease EDA with ML,mohamedwasef,https://www.kaggle.com/code/mohamedwasef/heart-disease-eda-with-ml,,2026-12-30
+Heart Failure Prediction,18,146,Categorical to Numerical Encoding Methods,pythonafroz,https://www.kaggle.com/code/pythonafroz/categorical-to-numerical-encoding-methods,,2026-12-30
+Heart Failure Prediction,19,142,Heart-Disease-EDA+Prediction+7 model 90% accuracy,erdemta,https://www.kaggle.com/code/erdemta/heart-disease-eda-prediction-7-model-90-accuracy,copy of chanchal24/heart-disease-eda-prediction-7-model-90-accuracy,2026-12-30
+Heart Failure Prediction,20,140,"Easy-to-use AutoML (Autogluon, FLAML, AutoSKLearn)",bennyfung,https://www.kaggle.com/code/bennyfung/easy-to-use-automl-autogluon-flaml-autosklearn,,2026-12-30
+Bike Sharing Demand,1,1749,EDA & Ensemble Model (Top 10 Percentile),viveksrinivasan,https://www.kaggle.com/code/viveksrinivasan/eda-ensemble-model-top-10-percentile,,2026-12-30
+Bike Sharing Demand,2,1208,T2-6. Bike-Regressor,agileteam,https://www.kaggle.com/code/agileteam/t2-6-bike-regressor,,2026-12-30
+Bike Sharing Demand,3,953,BIKE SHARING DEMAND [ RMSLE:: 0.3194],rajmehra03,https://www.kaggle.com/code/rajmehra03/bike-sharing-demand-rmsle-0-3194,,2026-12-30
+Bike Sharing Demand,4,520,[ch6] EDA,werooring,https://www.kaggle.com/code/werooring/ch6-eda,,2026-12-30
+Bike Sharing Demand,5,458,[ch6] Baseline,werooring,https://www.kaggle.com/code/werooring/ch6-baseline,,2026-12-30
+Bike Sharing Demand,6,373,[ch6] Modeling,werooring,https://www.kaggle.com/code/werooring/ch6-modeling,,2026-12-30
+Bike Sharing Demand,7,351,[ch6] Notebook,werooring,https://www.kaggle.com/code/werooring/ch6-notebook,copy of werooring/ch6-modeling,2026-12-30
+Bike Sharing Demand,8,304,"Bike demand prediction, preprocessing focus (for beginner; title in Korean)",kwonyoung234,https://www.kaggle.com/code/kwonyoung234/for-beginner,,2026-12-30
+Bike Sharing Demand,9,159,Top 10 - bike sharing (RF & GBM),mohitsital,https://www.kaggle.com/code/mohitsital/top-10-bike-sharing-rf-gbm,,2026-12-30
+Bike Sharing Demand,10,144,Bike Sharing EDA & Regression Model Predict,kagleo123,https://www.kaggle.com/code/kagleo123/bike-sharing-eda-regression-model-predict,,2026-12-30
+Bike Sharing Demand,11,127,Comprehensive EDA with XGBoost (Top 10 percentile),miteshyadav,https://www.kaggle.com/code/miteshyadav/comprehensive-eda-with-xgboost-top-10-percentile,,2026-12-30
+Bike Sharing Demand,12,124,Python e Pandas - Exercicio,joaoavf,https://www.kaggle.com/code/joaoavf/python-e-pandas-exercicio,,2026-12-30
+Bike Sharing Demand,13,89,04_Bike Sharing Demand (title partly in Chinese),zyh1104,https://www.kaggle.com/code/zyh1104/04-bike-sharing-demand,copy of xiefei/07-bike-sharing-demand,2026-12-30
+Bike Sharing Demand,14,84,07_Bike Sharing Demand,xiefei,https://www.kaggle.com/code/xiefei/07-bike-sharing-demand,,2026-12-30
+Bike Sharing Demand,15,83,Bike-Sharing-Demand_BYC,bobby2014king,https://www.kaggle.com/code/bobby2014king/bike-sharing-demand-byc,,2026-12-30
+Bike Sharing Demand,16,80,bike-sharing-analysis-prediction,arthurdwlau,https://www.kaggle.com/code/arthurdwlau/bike-sharing-analysis-prediction,,2026-12-30
+Bike Sharing Demand,17,71,Bike Sharing(Feature Engineering),fatmakursun,https://www.kaggle.com/code/fatmakursun/bike-sharing-feature-engineering,,2026-12-30
+Bike Sharing Demand,18,68,"XG Boost, Random Forest, Ridge & Lasso Regression",carolineecc,https://www.kaggle.com/code/carolineecc/xg-boost-random-forest-ridge-lasso-regression,,2026-12-30
+Bike Sharing Demand,19,68,Bike Sharing Demand Top 6.6% Solution,werooring,https://www.kaggle.com/code/werooring/bike-sharing-demand-top-6-6-solution,copy of a private notebook,2026-12-30
+Bike Sharing Demand,20,67,lecture - [ch6] Baseline,werooring,https://www.kaggle.com/code/werooring/lecture-ch6-baseline,copy of werooring/ch6-baseline,2026-12-30

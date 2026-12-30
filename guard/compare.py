@@ -13,8 +13,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import sparse
 
 from guard import LABELS, store
+from guard.definitions import CLASSIFICATION, changed_predictions, final_predictions, limit
 
 TOLERANCE = 1e-6  # numbers closer than this count as equal (CLAUDE.md, rule 13)
 
@@ -26,12 +28,13 @@ def compare_evidence(folder):
     folder = Path(folder)
     runs = {run: json.loads((folder / f"{run}.json").read_text(encoding="utf-8"))
             for run in ("old_1", "old_2", "new_1", "new_2")}
+    task = read_task(folder)
     result = []
     for steps in zip(*runs.values()):
         step = dict(zip(runs, steps))
         data = {run: (store.load(folder / s["input"]), store.load(folder / s["output"])) for run, s in step.items()}
-        input_differences, _ = judge({run: before for run, (before, _) in data.items()})
-        differences, normal_variation = judge(_made_by_stage(data))
+        input_differences, _ = judge({run: before for run, (before, _) in data.items()}, task)
+        differences, normal_variation = judge(_made_by_stage(data), task)
         result.append({
             "stage": step["old_1"]["stage"],
             "label": max([d["label"] for d in differences], key=LABELS.index, default="same"),
@@ -45,12 +48,18 @@ def compare_evidence(folder):
     return result
 
 
-def judge(data):
+def read_task(folder):
+    """What the pipeline predicts, as saved by the recorder."""
+    path = Path(folder) / "task.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else CLASSIFICATION
+
+
+def judge(data, task=CLASSIFICATION):
     """Compare two old and two new outputs. Returns the differences beyond normal
     variation, and the normal variation itself. Used for recordings and replays."""
-    between = [_by_key(_compare_outcomes(data[old], data[new]))
+    between = [_by_key(_compare_outcomes(data[old], data[new], task))
                for old in ("old_1", "old_2") for new in ("new_1", "new_2")]
-    within = {version: _by_key(_compare_outcomes(data[f"{version}_1"], data[f"{version}_2"]))
+    within = {version: _by_key(_compare_outcomes(data[f"{version}_1"], data[f"{version}_2"], task))
               for version in ("old", "new")}
     differences = []
     for key, difference in between[0].items():
@@ -70,7 +79,7 @@ class Failure:
     message: str
 
 
-def _compare_outcomes(old, new):
+def _compare_outcomes(old, new, task):
     failed = [isinstance(outcome, Failure) for outcome in (old, new)]
     if all(failed):
         if old.type == new.type:
@@ -81,7 +90,7 @@ def _compare_outcomes(old, new):
         reason = failure.message.strip().split("\n")[0]
         return [_difference("stage", "error", "error in one version", 1,
                             f"{version} fails with {failure.type}: {reason}")]
-    return compare_data(old, new)
+    return compare_data(old, new, task)
 
 
 # --- Replays: the same rule, with both versions on the same input ---
@@ -111,7 +120,7 @@ def _compare_group(folder, group):
             return {"differences": None, "normal_variation": [],
                     "problem": f"{run} failed while {error['during']}: {error['type']}: {error['message']}"}
     worked = {run: (given, data) for run, data in outcomes.items() if not isinstance(data, Failure)}
-    differences, normal_variation = judge({**outcomes, **(_made_by_stage(worked) if worked else {})})
+    differences, normal_variation = judge({**outcomes, **(_made_by_stage(worked) if worked else {})}, read_task(folder))
     return {"differences": differences, "normal_variation": normal_variation, "problem": None}
 
 
@@ -137,12 +146,15 @@ def _made_by_stage(data):
 
 # --- Two outputs of one stage ---
 
-def compare_data(old, new):
+def compare_data(old, new, task=CLASSIFICATION):
     """List the differences between two dictionaries of data."""
+    if all("probabilities" in data and "predictions" not in data for data in (old, new)):
+        # The pipeline outputs only probabilities, so its predictions are the classes at 0.5.
+        old, new = ({**data, "predictions": final_predictions(data)} for data in (old, new))
     found = []
     for name in [*old, *(n for n in new if n not in old)]:
         if name in old and name in new:
-            found += compare_item(name, old[name], new[name])
+            found += compare_item(name, old[name], new[name], task=task)
         else:
             found.append(_difference(name, f"only in {'old' if name in old else 'new'}", "value change", 1, ""))
     return found
@@ -152,10 +164,11 @@ def _difference(item, what, label, size, detail):
     return {"item": item, "what": what, "label": label, "size": float(size), "detail": detail}
 
 
-def compare_item(name, a, b, tolerance=TOLERANCE):
+def compare_item(name, a, b, tolerance=TOLERANCE, task=CLASSIFICATION):
     found = []
-    # Any real difference in the predictions gets its own label.
+    # A changed prediction gets its own label. In a regression, one that moved only a little is a value change.
     changed = "prediction change" if name == "predictions" else "value change"
+    regression = task if name == "predictions" and task["task"] == "regression" else None
 
     def add(what, label, size, detail):
         found.append(_difference(name, what, label, size, detail))
@@ -167,7 +180,14 @@ def compare_item(name, a, b, tolerance=TOLERANCE):
 
     if type(a) is not type(b):
         add("container", "representation only", 1, f"{type(a).__name__} -> {type(b).__name__}")
-        a, b = np.asarray(a), np.asarray(b)
+        if not (sparse.issparse(a) and sparse.issparse(b)):
+            a, b = _full(a), _full(b)
+    if sparse.issparse(a):
+        if a.shape != b.shape:
+            add("shape", changed, 1, f"{a.shape} -> {b.shape}")
+        else:
+            _compare_parts([_stored_cells(a, b)], a, b, add, changed, tolerance)
+        return found
     if isinstance(a, pd.Series):
         if a.name != b.name:
             add("name", "representation only", 1, f"{a.name!r} -> {b.name!r}")
@@ -183,15 +203,32 @@ def compare_item(name, a, b, tolerance=TOLERANCE):
 
     # A table is compared column by column; an array is one single part.
     if isinstance(a, pd.DataFrame):
-        parts = [(a.iloc[:, i].to_numpy(), b.iloc[:, i].to_numpy()) for i in range(a.shape[1])]
+        parts = [(a.iloc[:, i], b.iloc[:, i]) for i in range(a.shape[1])]
     else:
         parts = [(a, b)]
-    _compare_parts(parts, a, b, add, changed, tolerance)
+    _compare_parts(parts, a, b, add, changed, tolerance, regression)
     return found
 
 
 def _is_data(value):
-    return isinstance(value, (np.ndarray, np.generic, pd.Series, pd.DataFrame, int, float))
+    return sparse.issparse(value) or isinstance(value, (np.ndarray, np.generic, pd.Series, pd.DataFrame, int, float))
+
+
+def _full(value):
+    return value.toarray() if sparse.issparse(value) else np.asarray(value)
+
+
+def _stored_cells(a, b):
+    """The cells that at least one of two sparse matrices stores. All others are zero in
+    both, so a large matrix never has to be written out in full."""
+    a, b = a.tocsr().copy(), b.tocsr().copy()
+    a.sum_duplicates()
+    b.sum_duplicates()
+    stored = [sparse.csr_matrix((np.ones(m.nnz), m.indices, m.indptr), shape=m.shape) for m in (a, b)]
+    rows, columns = (stored[0] + stored[1]).nonzero()
+    if not len(rows):  # nothing is stored; keep the types
+        return a.data[:0], b.data[:0]
+    return tuple(np.asarray(m[rows, columns]).ravel() for m in (a, b))
 
 
 def _match_columns(a, b, add, changed):
@@ -225,14 +262,16 @@ def _match_rows(a, b, add, changed):
     return a, b
 
 
-def _compare_parts(parts, a, b, add, changed, tolerance):
-    types = [f"{x.dtype} -> {y.dtype}" for x, y in parts if x.dtype != y.dtype]
+def _compare_parts(parts, a, b, add, changed, tolerance, regression=None):
+    _compare_categories(parts, add)
+    types = [f"{x} -> {y}" for x, y in ((_type(x), _type(y)) for x, y in parts) if x != y]
     if types:
         columns = f" ({len(types)} columns)" if len(types) > 1 else ""
         add("data type", "representation only", 1, ", ".join(dict.fromkeys(types)) + columns)
 
+    parts = [(np.asarray(x), np.asarray(y)) for x, y in parts]
     results = [_compare_cells(x, y, tolerance) for x, y in parts]
-    cells = sum(x.size for x, _ in parts)
+    cells = int(np.prod(a.shape, dtype=float)) if sparse.issparse(a) else sum(x.size for x, _ in parts)
     total = {key: sum(r[key] for r in results) for key in ("kind", "missing", "missing_old", "missing_new", "values")}
     if total["kind"]:
         add("kind of value", "representation only", total["kind"],
@@ -245,12 +284,45 @@ def _compare_parts(parts, a, b, add, changed, tolerance):
         unit = next((r["unit"] for r in results if r["unit"]), "")
         percent = 100 * total["values"] / cells
         detail = f"{total['values']} of {cells} cells ({percent:.1f}%)"
-        if changed == "prediction change" or largest is None:
+        if (changed == "prediction change" and not regression) or largest is None:
             size = percent  # class labels and text have no meaningful distance
         else:
             size = largest
             detail += f", largest {largest:.2g}{unit}"
+        if regression:
+            moved = int(changed_predictions(np.asarray(a), np.asarray(b), regression).sum())
+            detail += f", {moved} changed by more than {limit(regression):.3g} (1% of the target's standard deviation)"
+            changed = "prediction change" if moved else "value change"
         add("values", changed, size, detail + _rearranged(a, b))
+
+
+def _type(column):
+    """The data type. For a category, also the type of its values, as both can change."""
+    kind = column.dtype
+    if not isinstance(kind, pd.CategoricalDtype):
+        return str(kind)
+    values = kind.categories.dtype
+    return "category" if values == object else f"category of {values}"
+
+
+def _compare_categories(parts, add):
+    """The list of categories decides the columns that one-hot encoding makes, even
+    if no cell differs."""
+    details = []
+    for x, y in parts:
+        if not all(isinstance(c.dtype, pd.CategoricalDtype) for c in (x, y)):
+            continue
+        old, new = x.dtype.categories.tolist(), y.dtype.categories.tolist()
+        if len(old) != len(new) or not all(_equal(p, q, TOLERANCE) for p, q in zip(old, new)):
+            details.append(f"{len(old)} categories {_short(old)} -> {len(new)} categories {_short(new)}")
+        if x.dtype.ordered != y.dtype.ordered:
+            details.append(f"ordered {x.dtype.ordered} -> {y.dtype.ordered}")
+    if details:
+        add("categories", "representation only", len(details), "; ".join(details))
+
+
+def _short(values):
+    return "[" + ", ".join(map(str, values[:5])) + (", ...]" if len(values) > 5 else "]")
 
 
 def _compare_cells(x, y, tolerance):
@@ -287,6 +359,8 @@ def _compare_cells(x, y, tolerance):
 
 
 def _equal(p, q, tolerance):
+    if isinstance(p, pd.Interval) and isinstance(q, pd.Interval):
+        return p.closed == q.closed and all(_equal(getattr(p, end), getattr(q, end), tolerance) for end in ("left", "right"))
     if isinstance(p, float) or isinstance(q, float):
         if isinstance(p, (int, float)) and isinstance(q, (int, float)):
             return p == q or abs(p - q) <= tolerance
@@ -295,7 +369,7 @@ def _equal(p, q, tolerance):
 
 def _rearranged(a, b):
     """Note when two unlabelled 2D arrays hold the same rows or columns in another order."""
-    if isinstance(a, pd.DataFrame) or a.ndim != 2:
+    if isinstance(a, pd.DataFrame) or sparse.issparse(a) or a.ndim != 2:
         return ""
     for rows, x, y in (("rows", a, b), ("columns", a.T, b.T)):
         if sorted(map(repr, x.tolist())) == sorted(map(repr, y.tolist())):

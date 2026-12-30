@@ -28,7 +28,7 @@ Everything is built on one action: **run one stage, in one environment, on one s
 |---|---|
 | Record | all stages in old, then all in new |
 | Replay | one stage in new on the old input, AND in old on the new input |
-| Cause | one stage in only_pandas, only_sklearn and only_scipy; in sklearn_scipy only if no single library is enough |
+| Cause | one stage in only_pandas, only_sklearn and only_scipy; then sklearn_scipy, then all_but_numpy, each only if nothing before it was enough |
 | Impact | changed stages in new, all others in old |
 
 Two versions of a library cannot share a Python process. A controller starts a worker process in each environment, and they exchange data through files.
@@ -44,6 +44,7 @@ Python 3.11, created by `python guard/environments.py` in `envs/` (never commit 
 | only_sklearn | 1.24.4 | 1.10.1 | 1.5.3 | 1.7.2 |
 | only_scipy | 1.24.4 | 1.15.3 | 1.5.3 | 1.3.2 |
 | sklearn_scipy | 1.24.4 | 1.15.3 | 1.5.3 | 1.7.2 |
+| all_but_numpy | 1.24.4 | 1.15.3 | 2.3.3 | 1.7.2 |
 
 NumPy cannot be upgraded alone: pandas 1.5.3 fails to import with NumPy 2.
 Use `environments.python_path(name)` to find each interpreter. Development is on Windows, so code must work on Windows and Linux.
@@ -52,12 +53,13 @@ Use `environments.python_path(name)` to find each interpreter. Development is on
 For each changed stage, on an input where it differs:
 1. **Single libraries:** run it with only pandas, only scikit-learn and only SciPy upgraded. A library is named only if it gives the new result by itself.
 2. **Pair:** only if no single library does, run it with scikit-learn and SciPy both upgraded. If that gives the new result, report "library combination: scikit-learn + SciPy".
-3. **Settings:** test each candidate (a changed default, or an entry in `guard/rules.json`): the old value in new, and the new value in old. Placeholders such as "warn" are not real values; the rules file holds the real ones.
-4. **Status:** *confirmed* (a setting gave the other version's result), *library identified*, *library combination*, or *unresolved*. Never guess.
-5. **Fix:** suggest one only if the old value restored the old result in new. Say "restores the old result", not "correct".
-6. **Solver checks:** stricter solver settings that shrink the gap are an explanation, not a confirmed fix.
+3. **NumPy:** only if that does not explain it either, run it in all_but_numpy. If the result still matches old, and not new, the change needs NumPy: report "library identified: NumPy, alone or together with another library". It cannot be said whether NumPy is enough alone.
+4. **Settings:** test each candidate (a changed default, or an entry in `guard/rules.json`): the old value in new, and the new value in old. Placeholders such as "warn" are not real values; the rules file holds the real ones.
+5. **Status:** *confirmed* (a setting gave the other version's result), *library identified*, *library combination*, or *unresolved*. Never guess.
+6. **Fix:** suggest one only if the old value restored the old result in new. Say "restores the old result", not "correct".
+7. **Solver checks:** stricter solver settings that shrink the gap are an explanation, not a confirmed fix.
 
-Not tested: NumPy alone (pandas 1.5.3 cannot be imported with NumPy 2), and other pairs. Such causes stay "unresolved".
+Not tested: NumPy alone (pandas 1.5.3 cannot be imported with NumPy 2), and pairs without NumPy other than scikit-learn + SciPy. Causes that need such a pair stay "unresolved".
 
 ## Modules
 | # | File | Job |
@@ -65,12 +67,13 @@ Not tested: NumPy alone (pandas 1.5.3 cannot be imported with NumPy 2), and othe
 | 1 | guard/environments.py | create and check environments (DONE) |
 | 2 | guard/static_scan.py | AST scan for library calls; compare default arguments between versions |
 | 3 | guard/recorder.py | record each stage's inputs, outputs, arguments; `@stage` first, automatic hooks later |
-| 4 | guard/store.py | save and load stage data (.npz for arrays, JSON for settings) |
+| 4 | guard/store.py | save and load stage data (.npz for arrays, JSON for settings), also sparse matrices and categorical columns |
 | - | guard/worker.py | run one stage inside one environment |
+| - | guard/definitions.py | the definitions of evaluation/PILOT.md: final, changed and material predictions, silent or warned |
 | 5 | guard/compare.py | find differing stages; label representation / value / prediction change |
 | 6 | guard/replay.py | two-way replay: changed or only affected |
 | 7 | guard/causes.py | library, setting, status: confirmed / library identified / library combination / unresolved |
-| 8 | guard/impact.py | effect of each change alone and combined; completeness check |
+| 8 | guard/impact.py | effect of each change alone, combined and switched back; completeness check |
 | 9 | guard/report.py | readable report; LLM optional and only explains evidence |
 | 10 | evaluation/ | benchmark, baselines, precision and recall |
 
@@ -83,7 +86,7 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 - [x] **4. Record and compare.** Done when the date case shows differences and the no-change case shows none.
 - [x] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found. Also check the logistic stage in the one-hot case.
 - [x] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check. Also test whether stricter solver settings remove the extra logistic change in the KMeans case. Candidate settings come from two sources: defaults that changed between versions, and a small rules file of known changes from release notes. Suggest a fix only after testing that it restores the old result. If none works, report 'library identified' and do not guess.
-- [ ] **7. Pilot on 10 real notebooks**, stages marked by hand. Count silent changes and pipelines with more than one changed stage. STOP and review before Step 8.
+- [ ] **7. Pilot on 10 real notebooks.** Follow evaluation/PILOT.md exactly. STOP and review before Step 8. The tool was prepared on 2026-12-30 (tag `pilot-start`), before any notebook was run. Notebooks go in `evaluation/notebooks/<source>_<order>/`, such as `titanic_2` (small letters and `_`, so Python can import them), with the Kaggle files in `data/` inside, which Git ignores.
 - [ ] **8. Automatic hooks (15-20 functions) and static analysis.**
 - [ ] **9. Report and evaluation.** Lock the benchmark before the final run.
 
@@ -98,6 +101,7 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 | K-nearest neighbours | none | control for false alarms, added 2026-12-28 to replace logistic regression. Chosen AFTER seeing its result: fine for testing the tool, but it must NOT count as evidence in the final evaluation |
 | KMeans + AdaBoost | both stages changed | first-divergence finds only KMeans; replay finds both |
 | Mixed dates + random forest | dates changed; forest changed only on upgraded data | old forest refuses missing values, new one accepts them |
+| uint8 scaling | `scale_pixels`, warned | added 2026-12-30: `x.max() + 60` is 300 in NumPy 1, but wraps around to 44 in NumPy 2, with an overflow warning. Library identified: NumPy. No rule was added for it |
 
 Set `random_state` everywhere. Each case is a list of stages, plus its expected answer.
 
@@ -106,6 +110,8 @@ Set `random_state` everywhere. Each case is a list of stages, plus its expected 
 **Extra change found (one-hot case), library identified: scikit-learn.** The logistic stage (`train_and_predict`) also differs: up to 0.00036 in probability, no prediction changes. Step 5 showed that the stage itself changed: the difference is the same size on the old (`uint8`) and the new (`bool`) input. The original label (`one_hot`) is kept.
 
 **Case corrected 2026-12-28 (dates + forest).** The forest stage first also returned its month and weekday table, whose type changes from `int64` to `int32`, so replay rightly said "changed". The stage now returns only its model results. The expected answer was never edited.
+
+**Not evidence for the method.** Two results only show that the tool works, and must not count in the final evaluation: the KNN control (chosen after seeing its result), and the corrected library-pair answer in the KMeans case (the pair was added after that cause was found by hand in the same case).
 
 **Solver check (Step 6).** Stricter logistic settings shrink the gap between versions in every case, and the `newton-cg` solver brings it within 1e-6 (sometimes with convergence warnings). This explains the gap: the solvers stop at slightly different points. It is not a confirmed fix, because it does not restore the old result.
 

@@ -8,9 +8,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import sparse
 
 from guard import store
 from guard.compare import Failure, compare_data, compare_evidence, judge
+from guard.definitions import changed_predictions, final_predictions
+
+REGRESSION = {"task": "regression", "target_std": 100.0}  # so a change means more than 1.0
 
 
 def diff(a, b, name="X"):
@@ -221,6 +225,171 @@ def check_failure_that_does_not_repeat_is_normal_variation():
 def check_same_failure_in_both_versions_is_no_difference():
     fail = Failure("ValueError", "bad")
     assert judged(fail, fail, fail, fail) == []
+
+
+# --- Sparse matrices ---
+
+DENSE = np.array([[0, 1.5, 0], [2.0, 0, np.nan]])
+
+
+def check_sparse_same():
+    assert diff(sparse.csr_matrix(DENSE), sparse.csr_matrix(DENSE)) == {}
+
+
+def check_sparse_values():
+    other = DENSE.copy()
+    other[0, 1], other[0, 2] = 0, 4  # one value disappears, one appears
+    label, size, detail = diff(sparse.csr_matrix(DENSE), sparse.csr_matrix(other))["values"]
+    assert (label, size) == ("value change", 4) and "2 of 6 cells" in detail
+
+
+def check_sparse_tolerance_and_missing():
+    assert diff(sparse.csr_matrix(DENSE), sparse.csr_matrix(DENSE + 9e-7)) == {}
+    found = diff(sparse.csr_matrix(DENSE), sparse.csr_matrix(np.nan_to_num(DENSE)))
+    assert list(found) == ["missing values"]
+
+
+def check_sparse_format_and_type_are_representation():
+    a = sparse.csr_matrix(np.nan_to_num(DENSE))
+    for b in (a.tocsc(), a.tocoo(), sparse.csr_array(a), a.toarray(), pd.DataFrame(a.toarray())):
+        assert {what: d[0] for what, d in diff(a, b).items()} == {"container": "representation only"}, type(b)
+        assert {what: d[0] for what, d in diff(b, a).items()} == {"container": "representation only"}, type(b)
+    assert list(diff(a, a.astype("float32"))) == ["data type"]
+
+
+def check_sparse_order_of_storage_does_not_matter():
+    a = sparse.coo_matrix(([1.0, 2.0, 3.0], ([0, 0, 1], [1, 1, 0])))  # one cell given in two parts, 1 + 2
+    b = sparse.coo_matrix(([3.0, 3.0], ([1, 0], [0, 1])))
+    assert diff(a, b) == {}
+
+
+def check_sparse_shape():
+    assert diff(sparse.csr_matrix((2, 3)), sparse.csr_matrix((2, 4)))["shape"][0] == "value change"
+
+
+def check_large_sparse_is_not_made_dense():
+    # As a full table this would need 8 TB.
+    a = sparse.csr_matrix(([1.0], ([5], [7])), shape=(10**6, 10**6))
+    b = sparse.csr_matrix(([2.0], ([5], [7])), shape=(10**6, 10**6))
+    assert diff(a, a) == {} and diff(a, b)["values"][1] == 1
+
+
+# --- Categorical columns ---
+
+def category(values, categories=None, ordered=False):
+    return table(c=pd.Categorical(values, categories=categories, ordered=ordered))
+
+
+def check_category_same():
+    assert diff(category(["a", None]), category(["a", None])) == {}
+
+
+def check_category_values():
+    label, _, detail = diff(category(["a", "b"], ["a", "b"]), category(["a", "a"], ["a", "b"]))["values"]
+    assert label == "value change" and "1 of 2" in detail
+    assert list(diff(category(["a", "b"], ["a", "b"]), category(["a", None], ["a", "b"]))) == ["missing values"]
+
+
+def check_category_to_text_is_representation():
+    found = diff(category(["a", "b"]), table(c=["a", "b"]))
+    assert {what: d[0] for what, d in found.items()} == {"data type": "representation only"}
+    assert "category -> object" in found["data type"][2]
+
+
+def check_category_number_type_is_representation():
+    a, b = (table(c=pd.Series([1, 2], dtype=t).astype("category")) for t in ("int64", "int32"))
+    assert {what: d[0] for what, d in diff(a, b).items()} == {"data type": "representation only"}
+
+
+def check_category_list_is_representation():
+    # The cells are equal, but one-hot encoding would give other columns.
+    for b in (category(["a", "b"], ["b", "a"]), category(["a", "b"], ["a", "b", "c"]), category(["a", "b"], ordered=True)):
+        assert {what: d[0] for what, d in diff(category(["a", "b"]), b).items()} == {"categories": "representation only"}
+
+
+def check_category_ranges():
+    a, tiny, b = (table(c=pd.cut([1.0, 20.0, 80.0], pd.IntervalIndex.from_breaks([0.0, middle, 100.0])))
+                  for middle in (18.0, 18 + 1e-9, 30.0))
+    assert diff(a, a) == {} and diff(a, tiny) == {}
+    assert diff(a, b)["values"][0] == "value change"
+
+
+def check_category_row_labels():
+    a = pd.DataFrame({"v": [1, 2]}, index=pd.CategoricalIndex(["x", "y"]))
+    assert diff(a, a) == {} and list(diff(a, a.iloc[::-1])) == ["row order"]
+
+
+# --- PILOT.md: final predictions and changed predictions ---
+
+def changed(a, b, task={"task": "classification"}):
+    return changed_predictions(np.array(a), np.array(b), task).tolist()
+
+
+def check_changed_class():
+    assert changed([0, 1, 1], [0, 0, 1]) == [False, True, False]
+    assert changed(["yes", "no"], ["yes", "yes"]) == [False, True]
+    assert changed([0, 1], [0.0, 1.0]) == [False, False]  # another type, but the same class
+
+
+def check_changed_number_is_more_than_one_percent_of_the_target_std():
+    assert changed([10.0, 10.0, 10.0], [10.5, 11.0, 11.01], REGRESSION) == [False, False, True]
+    assert changed([10.0], [8.9], REGRESSION) == [True]
+
+
+def check_missing_predictions():
+    assert changed([np.nan, np.nan, 1.0], [np.nan, 1.0, np.nan], REGRESSION) == [False, True, True]
+    assert changed([np.nan, 1.0], [np.nan, np.nan]) == [False, True]
+
+
+def check_predictions_in_one_column():
+    assert changed([[10.0], [10.0]], [[10.0], [20.0]], REGRESSION) == [False, True]
+
+
+def check_probabilities_are_compared_by_class_at_half():
+    one_column, two_columns = np.array([0.2, 0.5, 0.51]), np.array([[0.8, 0.2], [0.5, 0.5], [0.49, 0.51]])
+    for probabilities in (one_column, two_columns):
+        assert final_predictions({"probabilities": probabilities}).tolist() == [0, 0, 1]
+    # A class given by the notebook itself is used as it is.
+    assert final_predictions({"probabilities": one_column, "predictions": np.array([1, 1, 1])}).tolist() == [1, 1, 1]
+    assert final_predictions({"x": 1}) is None
+
+
+def check_probabilities_of_three_classes_need_predictions():
+    try:
+        final_predictions({"probabilities": np.ones((2, 3)) / 3})
+    except ValueError as error:
+        assert "predictions" in str(error)
+    else:
+        raise AssertionError("three classes have no class at 0.5")
+
+
+def labels(a, b, task):
+    return {d["item"]: d["label"] for d in compare_data(a, b, task)}
+
+
+def check_regression_label_follows_the_one_percent_rule():
+    a = {"predictions": np.array([10.0, 10.0])}
+    small, large = {"predictions": np.array([10.5, 10.0])}, {"predictions": np.array([12.0, 10.0])}
+    assert labels(a, small, REGRESSION) == {"predictions": "value change"}  # still reported, tolerance is 1e-6
+    assert labels(a, large, REGRESSION) == {"predictions": "prediction change"}
+    assert labels(a, {"predictions": np.array([10.0 + 9e-7, 10.0])}, REGRESSION) == {}
+    [found] = compare_data(a, large, REGRESSION)
+    assert found["size"] == 2 and "1 changed by more than 1" in found["detail"]
+
+
+def check_probability_that_crosses_half_is_a_prediction_change():
+    task = {"task": "classification"}
+    a = {"probabilities": np.array([0.4, 0.9])}
+    assert labels(a, {"probabilities": np.array([0.45, 0.9])}, task) == {"probabilities": "value change"}
+    assert labels(a, {"probabilities": np.array([0.55, 0.9])}, task) == {
+        "probabilities": "value change", "predictions": "prediction change"}
+
+
+def check_large_regression_variation_does_not_hide_a_change():
+    # Every prediction varies a little between runs of one version, and a lot between versions.
+    runs = [{"predictions": np.array([v, v])} for v in (10.0, 10.1, 50.0, 50.1)]
+    differences, _ = judge(dict(zip(("old_1", "old_2", "new_1", "new_2"), runs)), REGRESSION)
+    assert [d["label"] for d in differences] == ["prediction change"]
 
 
 if __name__ == "__main__":

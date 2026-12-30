@@ -10,7 +10,7 @@ PROJECT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT))
 from cases.run import CASES
 from guard.__main__ import compare
-from guard.causes import PAIR, candidates, find_causes, show_causes, status
+from guard.causes import ALL_BUT_NUMPY, NUMPY, PAIR, candidates, find_causes, show_causes, status
 from guard.recorder import record
 from guard.replay import replay
 from guard.worker import run_module, run_stage
@@ -137,15 +137,34 @@ def known():
     return folder, {stage["stage"]: stage for stage in find_causes(folder)}
 
 
-def test_no_guess_when_neither_library_reproduces_the_change():
+def test_no_guess_when_no_tested_library_reproduces_the_change():
+    # Needs pandas and scikit-learn together, a pair that is not tested. NumPy must not be blamed:
+    # everything except NumPy already gives the new result.
     _, stages = known()
-    for name in ("numpy_only", "half_each"):
-        assert (stages[name]["status"], stages[name]["library"], stages[name]["fix"]) == ("unresolved", None, None)
-    assert {lib: r["result"] for lib, r in stages["numpy_only"]["libraries"].items()} == {
-        "pandas": "same as old", "scikit-learn": "same as old", "SciPy": "same as old", PAIR: "same as old"}
-    assert {lib: r["result"] for lib, r in stages["half_each"]["libraries"].items()} == {
+    half = stages["half_each"]
+    assert (half["status"], half["library"], half["fix"]) == ("unresolved", None, None)
+    assert {lib: r["result"] for lib, r in half["libraries"].items()} == {
         "pandas": "differs from both", "scikit-learn": "differs from both", "SciPy": "same as old",
-        PAIR: "differs from both"}
+        PAIR: "differs from both", ALL_BUT_NUMPY: "same as new"}
+
+
+def test_numpy_is_identified_when_everything_else_gives_the_old_result():
+    # Until 2026-12-30 this stage was "unresolved", because no environment could show NumPy's part.
+    _, stages = known()
+    stage = stages["numpy_only"]
+    assert (stage["status"], stage["library"], stage["fix"]) == ("library identified", NUMPY, None)
+    assert {lib: r["result"] for lib, r in stage["libraries"].items()} == {
+        "pandas": "same as old", "scikit-learn": "same as old", "SciPy": "same as old", PAIR: "same as old",
+        ALL_BUT_NUMPY: "same as old"}
+
+
+def test_numpy_together_with_another_library_is_identified_too(tmp_path):
+    record("tests.cause_pipeline", tmp_path, "TOGETHER")
+    compare(tmp_path)
+    replay(tmp_path)
+    [stage] = find_causes(tmp_path)
+    assert (stage["stage"], stage["status"], stage["library"]) == ("needs_numpy_and_pandas", "library identified", NUMPY)
+    assert "alone or together" in show_causes([stage])
 
 
 def test_library_is_identified():
@@ -157,7 +176,9 @@ def test_library_is_identified():
 def test_pair_is_not_run_when_a_single_library_is_enough():
     folder, stages = known()
     assert PAIR not in stages["pandas_only"]["libraries"]
+    assert ALL_BUT_NUMPY not in stages["pandas_only"]["libraries"]
     assert not list(folder.glob("causes/*_pandas_only/sklearn_scipy*"))
+    assert not list(folder.glob("causes/*_pandas_only/all_but_numpy*"))
     assert list(folder.glob("causes/*_numpy_only/sklearn_scipy*"))
 
 

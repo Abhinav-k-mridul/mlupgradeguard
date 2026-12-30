@@ -24,3 +24,7 @@ def test_only_one_library_is_upgraded(name, library):
 def test_pair_upgrades_exactly_two_libraries():
     changed = {lib: v for lib, v in env.ENVIRONMENTS["sklearn_scipy"].items() if v != env.OLD[lib]}
     assert changed == {"scikit-learn": env.NEW["scikit-learn"], "scipy": env.NEW["scipy"]}
+
+
+def test_all_but_numpy_differs_from_new_only_in_numpy():
+    assert env.ENVIRONMENTS["all_but_numpy"] == {**env.NEW, "numpy": env.OLD["numpy"]}

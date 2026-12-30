@@ -41,7 +41,8 @@ def replay(folder):
         output_differs = compared["label"] != "same"
         if not (output_differs or compared["input_differs"]):
             continue
-        stage = {"stage": compared["stage"], "number": i + 1, "output_differs": output_differs}
+        stage = {"stage": compared["stage"], "number": i + 1, "output_differs": output_differs,
+                 "warnings": compared["warnings"]}
         for side, source in SIDES.items():
             stage[side] = {"input": runs[source][i]["input"], "outputs": {}}
             place = f"replay/{i + 1}_{compared['stage']}/{side}"

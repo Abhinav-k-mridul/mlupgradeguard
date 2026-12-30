@@ -1,4 +1,5 @@
 import functools
+import json
 import sys
 import warnings
 from pathlib import Path
@@ -8,6 +9,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from cases import run
 from guard import environments as env
+from tests.test_compare import expected
+from tests.test_store import helper
 
 # Each (environment, case) pair is run once and shared by the tests below.
 run_once = functools.lru_cache(maxsize=None)(run.run_in)
@@ -79,3 +82,11 @@ def test_kind_separates_silent_from_warned():
     assert run.kind(5.0, "kmeans", [warning]) == "warned"
     # A warning from some other stage does not warn about this change.
     assert run.kind(5.0, "scale", [warning]) == "fully silent"
+
+
+@pytest.mark.parametrize("environment", ["old", "all_but_numpy", "new"])
+def test_uint8_divisor_is_as_expected(environment, tmp_path):
+    helper(environment, "pipeline", "uint8_scaling", tmp_path)
+    items = json.loads((tmp_path / "normal/scale_pixels/settings.json").read_text(encoding="utf-8"))
+    [divisor] = [item["value"] for item in items if item["name"] == "divisor"]
+    assert divisor == expected("uint8_scaling", "EXPECTED_DIVISOR")[environment]
