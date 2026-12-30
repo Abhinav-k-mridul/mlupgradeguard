@@ -13,6 +13,7 @@ from scipy import sparse
 from guard import store
 from guard.compare import Failure, compare_data, compare_evidence, judge
 from guard.definitions import changed_predictions, final_predictions
+from guard.impact import _effect
 
 REGRESSION = {"task": "regression", "target_std": 100.0}  # so a change means more than 1.0
 
@@ -361,6 +362,64 @@ def check_probabilities_of_three_classes_need_predictions():
         assert "predictions" in str(error)
     else:
         raise AssertionError("three classes have no class at 0.5")
+
+
+# --- PILOT.md: different rows ---
+
+def effect(old, new, task={"task": "classification"}):
+    """Each version is (row_ids, predictions). Returns the numbers that matter here."""
+    def last_stage(ids, predictions, **more):
+        return {"predictions": np.array(predictions), **({} if ids is None else {"row_ids": np.array(ids)}), **more}
+    found = _effect(last_stage(*old[:2], **(old[2] if len(old) > 2 else {})),
+                    last_stage(*new[:2], **(new[2] if len(new) > 2 else {})), task)
+    return tuple(found[k] for k in ("rows_only_one", "shared_changed", "predictions_changed", "total")), found
+
+
+def check_rows_are_matched_by_their_ids():
+    # 1 only in old, 4 only in new; of the shared rows 2 and 3, row 3 changed.
+    numbers, _ = effect(([1, 2, 3], [0, 1, 1]), ([4, 3, 2], [1, 0, 1]))
+    assert numbers == (2, 1, 3, 4), numbers
+    numbers, _ = effect((["a", "b"], [0, 1]), (["b", "a"], [1, 0]))  # another order is no change
+    assert numbers == (0, 0, 0, 2), numbers
+
+
+def check_shared_rows_in_a_regression():
+    numbers, found = effect(([1, 2, 3], [10.0, 20.0, 30.0]), ([2, 3], [20.5, 35.0]), REGRESSION)
+    assert numbers == (1, 1, 2, 3) and found["largest_change"] == 5, found
+
+
+def check_probabilities_are_compared_on_shared_rows():
+    old, new = {"probabilities": np.array([0.2, 0.9]), "row_ids": np.array([1, 2])}, {
+        "probabilities": np.array([0.7, 0.1]), "row_ids": np.array([2, 5])}
+    found = _effect(old, new, {"task": "classification"})
+    assert (found["predictions_changed"], found["total"]) == (2, 3) and abs(found["probability_change"] - 0.2) < 1e-9
+
+
+def check_accuracy_with_different_rows_uses_each_versions_own_rows():
+    _, found = effect(([1, 2], [0, 1], {"targets": np.array([0, 0])}), ([2, 3], [0, 1], {"targets": np.array([0, 1])}))
+    assert found["metric_change"] == 0.5 and found["correct_change"] is None
+
+
+def check_no_shared_rows():
+    assert effect(([1, 2], [0, 1]), ([3, 4], [0, 1]))[0] == (4, 0, 4, 4)
+
+
+def check_without_ids_equal_lengths_are_matched_by_position():
+    numbers, found = effect((None, [0, 1, 1]), (None, [0, 1, 0]))
+    assert numbers == (None, 1, 1, 3) and found["problem"] is None
+
+
+def check_rows_that_cannot_be_matched():
+    for old, new, word in [
+        ((None, [0, 1, 1]), (None, [0, 1]), "row_ids"),  # different numbers of rows, and no ids
+        (([1, 2], [0, 1]), (None, [0, 1]), "only one version"),
+        (([1, 1], [0, 1]), ([1, 2], [0, 1]), "more than once"),
+        (([1, 2, 3], [0, 1]), ([1, 2], [0, 1]), "length"),
+        (([1, 2], [0, 1]), (["1", "2"], [0, 1]), "type"),
+        # The same number of rows, but their true answers show that they are not the same rows.
+        ((None, [0, 1], {"targets": np.array([0, 1])}), (None, [0, 1], {"targets": np.array([1, 1])}), "targets")]:
+        numbers, found = effect(old, new)
+        assert numbers[2] is None and "cannot be matched" in found["problem"] and word in found["problem"], (old, new, found)
 
 
 def labels(a, b, task):

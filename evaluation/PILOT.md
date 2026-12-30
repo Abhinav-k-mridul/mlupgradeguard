@@ -76,21 +76,22 @@ A notebook is **usable** if it runs in both versions: TOOL, SAME, MINOR or MATER
 ## Definitions
 - **Final predictions:** those in the submission file. With no submission, the predictions on the notebook's own test or validation split. If it has neither (for example only cross-validation scores), it has no final predictions. Compare them in the form the notebook outputs, such as prices and not log prices. If it outputs probabilities, compare the class at 0.5 and also report the largest probability difference.
 - **Changed prediction:** a different class, or for regression a difference of more than 1% of the target's standard deviation.
+- **Different rows:** old and new may predict different rows, for example when dates that could not be read are dropped. Match rows by the notebook's ID or table label, which the last stage saves as `row_ids`. A row predicted in only one version counts as changed, and the total is all rows predicted in either version. Always report two numbers separately: rows predicted in only one version, and shared rows whose prediction changed. A new random split alone can make the first number large. If rows cannot be matched, record TOOL.
 - **Material:** at least 1% of final predictions changed.
-- **Materially changed stage:** switching that stage alone to new, or switching only it back to old, changes at least 1% of final predictions or causes an error.
+- **Materially changed stage:** switching that stage alone to new, or switching only it back to old, changes at least 1% of final predictions or causes an error in the stage. If the tool itself cannot load or save the data, that is not an error in the stage: record "cannot be measured".
 - **Fully silent:** no error, and no warning about the change in either version. **Warned:** no error, but a library warning in old or new points to the change.
 
 Always report minor and material changes separately.
 
 ## Record for each notebook
-Link, author, votes, date collected, Kaggle version number, date downloaded, licence, order tried, outcome code, skip reason, edits made, number of stages, changed stages (representation / value / prediction / error), materially changed stages, answer of the first-divergence rule, cause status for each changed stage, completeness result, predictions changed, metric in old and new, fully silent or warned, warnings, run time, problems.
+Link, author, votes, date collected, Kaggle version number, date downloaded, licence, order tried, outcome code, skip reason, edits made, number of stages, changed stages (representation / value / prediction / error), materially changed stages, answer of the first-divergence rule, cause status for each changed stage, completeness result, predictions changed, rows predicted in only one version, metric in old and new, fully silent or warned, warnings, run time, operating system, problems.
 
 Kaggle competition test files have no correct answers. For those, use the notebook's own validation score as the metric, or write "not available". Never fill it in by guessing.
 
 Store this in `evaluation/pilot_results.csv`, one row per notebook looked at, including skipped ones. Do not commit Kaggle data. Commit a notebook's code only if its licence allows it, with credit to the author.
 
 ## Frozen during the pilot
-- `guard/rules.json`, the tolerance, and the logic that detects, replays, confirms or measures changes. Tag the commit `pilot-start`.
+- `guard/rules.json`, the tolerance, and the logic that detects, replays, confirms or measures changes. Tag the commit `pilot-start-2`. The first tag, `pilot-start`, was replaced before any notebook was run.
 - Only crash fixes and support for more data types are allowed. Log each one, and rerun all earlier notebooks after it.
 - If the detection logic turns out to be wrong, stop and record it. Do not fix it quietly.
 - New rules may be written only after all notebooks are finished. Report results with the frozen rules first.
@@ -111,6 +112,7 @@ Decided in advance:
 - The most-voted notebooks are often tutorials, so they are not typical of all ML code.
 - Notebooks whose final predictions need other libraries, such as XGBoost, are left out. Report how many.
 - One pair of version sets is tested.
+- The pilot runs on Windows, where NumPy 1 uses 32-bit whole numbers by default and NumPy 2 uses 64-bit. Some "representation only" changes would therefore not appear on Linux, which Kaggle uses. Report them separately.
 - Stages are marked by hand, and the count of changed stages depends on how they are split.
 - Notebooks that fail in old are left out of the percentages, but always reported.
 
@@ -120,3 +122,4 @@ Decided in advance:
 | 2026-12-30 | Source 4 changed from Pima Indians Diabetes to Heart Failure Prediction, before any notebook was opened or run | The Pima dataset page (uciml/pima-indians-diabetes-database) showed "We can't find that page" when opened without signing in on 2026-12-30; both are small medical classification tables |
 | 2026-12-30 | The first 20 links per source are stored in `evaluation/pilot_links.csv` | Fixes the order before any results are seen |
 | 2026-12-30 | Clarified before any notebook was opened, with only the titles seen: later rounds, skip rules (other libraries, wrong dataset, no final predictions, near-copies), final predictions, repeatability, silent or warned, missing metrics, and where skipped notebooks are recorded | A recheck found that the earlier text did not cover these cases |
+| 2026-12-30 | Before any notebook was run: added the rule for different rows, the difference between a stage's error and the tool's own error, the Windows limit, two record fields, and the tag `pilot-start-2` | Trial pipelines showed that the tool at `pilot-start` marked two harmless stages as material because old pandas could not load the data, and could not decide a case where dropped dates changed the predicted rows |

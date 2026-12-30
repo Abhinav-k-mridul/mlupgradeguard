@@ -44,8 +44,8 @@ def replay(folder):
         stage = {"stage": compared["stage"], "number": i + 1, "output_differs": output_differs,
                  "warnings": compared["warnings"]}
         for side, source in SIDES.items():
-            stage[side] = {"input": runs[source][i]["input"], "outputs": {}}
             place = f"replay/{i + 1}_{compared['stage']}/{side}"
+            stage[side] = {"input": _common_input(folder, runs[source][i]["input"], f"{place}/input"), "outputs": {}}
             jobs += _plan(folder, stage[side], {run: runs[run][i] for run in RUNS}, functions[i], place)
         stages.append(stage)
     with ThreadPoolExecutor(4) as pool:
@@ -110,6 +110,21 @@ def _plan(folder, side, steps, function, place):
             jobs.append(lambda run=run: run_stage(run.split("_")[0], function, folder / side["input"],
                                                   folder / side["outputs"][run]))
     return jobs
+
+
+def _common_input(folder, given, place):
+    """An input that both versions can hold in the same way.
+
+    Old pandas turns 32-bit categories and row labels into 64 bits. New must then get them
+    in 64 bits too, or a stage that only passes them on would seem to have changed.
+    """
+    if '"narrow": true' not in (folder / given / "settings.json").read_text(encoding="utf-8"):
+        return given
+    try:
+        run_module("old", "guard.store", folder / given, folder / place)
+    except RuntimeError:  # old cannot load it at all, which the replay itself will report
+        return given
+    return place
 
 
 def _same_input(a, b):

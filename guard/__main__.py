@@ -97,7 +97,7 @@ def report(name, replayed, causes, impact):
         own = next(d for side in SIDES for d in stage[side]["differences"] or [] if d["label"] == stage["kind"])
         cause, effect = causes.get(stage["stage"]), alone[stage["stage"]]
         rows.append([f"{stage['number']} {stage['stage']}", f"{stage['kind']}: {own['item']}, {own['detail']}",
-                     show_effect(effect, impact["total"]), show_metric(effect, impact),
+                     show_effect(effect), show_metric(effect, impact),
                      {True: "yes", False: "no", None: "cannot be measured"}[material[stage["stage"]]],
                      silence(stage["warnings"]),
                      ": ".join(filter(None, [cause["status"], cause["library"], cause["setting"]])) if cause else "not looked for"])
@@ -107,9 +107,8 @@ def report(name, replayed, causes, impact):
         lines += ["  " + "".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip() for row in rows]
     lines += [f"  {cause['fix']} restores the old result of stage {cause['number']}"
               for cause in causes.values() if cause["fix"]]
-    code, silent = outcome(replayed["stages"], impact["upgrade"]["predictions_changed"], impact["total"],
-                           [name for name, answer in material.items() if answer])
-    effect = "" if impact["total"] is None else f"; final predictions changed: {show_effect(impact['upgrade'], impact['total'])}"
+    code, silent = outcome(replayed["stages"], impact["upgrade"], [name for name, answer in material.items() if answer])
+    effect = "" if impact["total"] is None else f"; final predictions changed: {show_effect(impact['upgrade'])}"
     return "\n".join([*lines, "  " + show_complete(impact), f"  outcome: {code}{f', {silent}' if silent else ''}{effect}"])
 
 

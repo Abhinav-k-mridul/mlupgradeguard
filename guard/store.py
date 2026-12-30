@@ -8,8 +8,12 @@ load exactly the same thing. One folder holds:
 
 Pickle is never used: it can break between library versions and can run code.
 Anything that cannot be kept exactly is refused with a TypeError.
+
+One exception: old pandas holds whole numbers in categories and row labels only in 64
+bits. There a wider number type is accepted, if every value is exactly equal.
 """
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -98,13 +102,22 @@ def _describe_index(index, name, arrays):
         return {"range": [index.start, index.stop, index.step], "label": label}
     if isinstance(index, pd.MultiIndex):
         raise TypeError(f"cannot save {name!r}: a row index with several levels is not supported")
-    return {"values": _add_column(index, f"{name}, row index", arrays), "label": label}
+    item = {"values": _add_column(index, f"{name}, row index", arrays), "label": label}
+    if _is_narrow(index.dtype):
+        item["narrow"] = True  # so that replay can see it without NumPy
+    return item
+
+
+def _is_narrow(dtype):
+    """Numbers in fewer than 64 bits, also as the ends of ranges."""
+    dtype = getattr(dtype, "subtype", dtype)
+    return dtype.kind in "iuf" and dtype.itemsize < 8
 
 
 def _rebuild_index(item, arrays):
     if "range" in item:
         return pd.RangeIndex(*item["range"], name=item["label"])
-    return _kept(pd.Index, _get_column(item["values"], arrays), name=item["label"])
+    return _kept(pd.Index, _get_column(item["values"], arrays, wider=True), wider=True, name=item["label"])
 
 
 def _rebuild_sparse(item, parts):
@@ -134,12 +147,12 @@ def _add_column(column, name, arrays):
     return _add_array(column.to_numpy(), name, arrays)
 
 
-def _get_column(item, arrays):
+def _get_column(item, arrays, wider=False):
     if "category" in item:
         kind = pd.CategoricalDtype(_rebuild_index(item["category"], arrays), ordered=item["ordered"])
         return pd.Categorical.from_codes(_get_array(item["codes"], arrays), dtype=kind)
     if "closed" in item:
-        left, right = (_kept(pd.Index, _get_column(item[side], arrays)) for side in ("left", "right"))
+        left, right = (_kept(pd.Index, _get_column(item[side], arrays), wider=wider) for side in ("left", "right"))
         return pd.arrays.IntervalArray.from_arrays(left, right, closed=item["closed"])
     return _get_array(item, arrays)
 
@@ -186,12 +199,23 @@ def _label(label, name):
     raise TypeError(f"cannot save {name!r}: the name {label!r} is not text or a whole number")
 
 
-def _kept(build, array, **options):
+def _kept(build, array, wider=False, **options):
     """Build a Series or Index, refusing if this pandas would change the type.
 
     Old pandas, for example, quietly converts dates kept in seconds.
     """
     built = build(array, dtype=object if array.dtype == object else None, **options)
-    if built.dtype != array.dtype:
+    if built.dtype != array.dtype and not (wider and _same_but_wider(array, np.asarray(built))):
         raise TypeError(f"pandas {pd.__version__} cannot hold {array.dtype}, it gives {built.dtype}")
     return built
+
+
+def _same_but_wider(array, built):
+    """The same kind of number in more bits, with every value exactly equal."""
+    kind = array.dtype.kind
+    return (kind in "iuf" and kind == built.dtype.kind and built.dtype.itemsize > array.dtype.itemsize
+            and np.array_equal(array, built, equal_nan=kind == "f"))
+
+
+if __name__ == "__main__":  # save the data again, as this version of pandas holds it
+    save(sys.argv[2], load(sys.argv[1]))

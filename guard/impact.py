@@ -7,7 +7,9 @@ that would also erase every earlier change.
 
 A stage changes the final result materially if switching it alone to new, or
 switching only it back to old, changes at least 1% of the final predictions or
-causes an error (guard/definitions.py, from evaluation/PILOT.md).
+causes an error in the stage (guard/definitions.py, from evaluation/PILOT.md). If
+the tool cannot load or save the data for a run, that is its own limit: the
+"problem" is kept, and the effect "cannot be measured".
 
 Completeness check: switching all changed stages together must reproduce the
 full upgrade's result. If it does not, a changed stage was missed. If EVERY stage
@@ -19,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations
 from pathlib import Path
 
-from guard.definitions import changed_predictions, final_predictions, materially_changed
+from guard.definitions import changed_predictions, final_predictions, is_stage_error, match_rows, materially_changed
 from guard.recorder import RUNS
 from guard.worker import run_module, run_stage
 
@@ -72,22 +74,24 @@ def adds_up(alone, together):
 
 def _run_all(folder, functions, runs, wanted):
     """Run each list of versions, such as (new, old, old). Shared beginnings run only once."""
-    done = {(): {"output": "input", "error": None}}
+    done = {(): {"output": "input", "error": None, "problem": None}}
 
     def run(prefix):
         before, version, i = done[prefix[:-1]], prefix[-1], len(prefix) - 1
-        if before["error"]:
+        if before["output"] is None:
             return before
         if len(set(prefix)) == 1:  # so far all old, or all new: already recorded
-            return {"output": runs[f"{version}_1"][i]["output"], "error": None}
+            return {"output": runs[f"{version}_1"][i]["output"], "error": None, "problem": None}
         name = functions[i].split(":")[1]
         output = f"impact/{i + 1}_{name}/{'-'.join(prefix)}"
         result = run_stage(version, functions[i], folder / before["output"], folder / output)
         if result["ok"]:
-            return {"output": output, "error": None}
+            return {"output": output, "error": None, "problem": None}
         error = result["error"]
         reason = f"{error['type']}: " + error["message"].strip().split("\n")[0]
-        return {"output": None, "error": f"{name} in {version} fails while {error['during']}: {reason}"}
+        text = f"{name} in {version} fails while {error['during']}: {reason}"
+        own = is_stage_error(error)
+        return {"output": None, "error": text if own else None, "problem": None if own else text}
 
     with ThreadPoolExecutor(4) as pool:
         for length in range(1, len(functions) + 1):
@@ -118,60 +122,70 @@ def _measure(folder, name):
     impact["variation"] = {v: _effect(recorded[f"{v}_1"], recorded[f"{v}_2"], task)["predictions_changed"]
                            for v in ("old", "new")}
     everything = base  # if no stage changed, old itself must equal new
-    finals = {(): (base, None)}  # stages in new: (final data, error)
+    finals = {(): (base, None, None)}  # stages in new: (final data, error, problem)
     for combo in impact["combinations"]:
-        data = None if combo["error"] else store.load(Path(folder) / combo["output"])
-        combo.update(_effect(base, data, task))
-        finals[tuple(combo["stages"])] = (_only_final(data), combo["error"])
+        data = store.load(Path(folder) / combo["output"]) if combo["output"] else None
+        finals[tuple(combo["stages"])] = (_only_final(data), combo["error"], combo["problem"])
+        combo.update(_effect(base, data, task, combo["problem"]))
         if combo["stages"] == impact["changed"]:
             everything = data
     impact["stages"] = [_one_stage(stage, impact, finals) for stage in impact["changed"]]
     if everything is None:
-        impact["incomplete_because"] = [impact["combinations"][-1]["error"]]
+        _, error, problem = finals[tuple(impact["changed"])]
+        impact["incomplete_because"] = [error or problem]
     else:
         differences, _ = judge({**recorded, "old_1": everything, "old_2": everything}, task)
         impact["incomplete_because"] = [f"{d['item']}, {d['what']}: {d['detail']}" for d in differences]
     impact["complete"] = not impact["incomplete_because"]
     impact["completeness"] = "FAILED" if not impact["complete"] else \
         "not informative" if impact["every_stage_switched"] else "passed"
+    if everything is None and problem:
+        impact["complete"], impact["completeness"] = None, "cannot be measured"
     (Path(folder) / name).write_text(json.dumps(impact, indent=1), encoding="utf-8")
 
 
 def _only_final(data):
     """What is needed to compare final results, so that large tables need not stay in memory."""
-    return data and {name: data[name] for name in ("predictions", "probabilities", "targets", "metric") if name in data}
+    return data and {name: data[name] for name in ("predictions", "probabilities", "targets", "metric", "row_ids") if name in data}
 
 
 def _one_stage(stage, impact, finals):
     """The effect of one changed stage in both directions: alone in new, and, starting from
     all changed stages in new, only this one back in old."""
-    alone, error = finals[(stage,)]
-    together, _ = finals[tuple(impact["changed"])]
-    without, without_error = finals[tuple(s for s in impact["changed"] if s != stage)]
-    alone = {"error": error, **_effect(finals[()][0], alone, impact["task"])}
-    back = {"error": without_error, **_effect(together, without, impact["task"])}
-    return {"stage": stage, "alone": alone, "switched_back": back,
-            "material": impact["total"] and materially_changed(alone, back, impact["total"])}
+    data, error, problem = finals[(stage,)]
+    together, together_error, together_problem = finals[tuple(impact["changed"])]
+    without, without_error, without_problem = finals[tuple(s for s in impact["changed"] if s != stage)]
+    alone = {"error": error, **_effect(finals[()][0], data, impact["task"], problem)}
+    back = {"error": without_error, **_effect(together, without, impact["task"], without_problem or together_problem or together_error)}
+    return {"stage": stage, "alone": alone, "switched_back": back, "material": materially_changed(alone, back)}
 
 
-def _effect(base, data, task):
-    """Compare two final results. None means it cannot be measured."""
+def _effect(base, data, task, problem=None):
+    """Compare two final results. None means it cannot be measured, and "problem" says why."""
     import numpy as np
 
-    effect = {"predictions_changed": None, "correct_change": None, "probability_change": None,
-              "largest_change": None, "metric_change": None}
-    if base is None or data is None:
+    effect = {"predictions_changed": None, "total": None, "rows_only_one": None, "shared_changed": None,
+              "correct_change": None, "probability_change": None, "largest_change": None, "metric_change": None,
+              "problem": problem}
+    if base is None or data is None or final_predictions(base) is None or final_predictions(data) is None:
         return effect
-    old, new = final_predictions(base), final_predictions(data)
-    if old is None or new is None or old.shape != new.shape:
+    in_old, in_new, only_one, effect["problem"] = match_rows(base, data)
+    if effect["problem"]:
         return effect
-    effect["predictions_changed"] = int(changed_predictions(old, new, task).sum())
-    if _correct(base, task) is not None:
+    old, new = final_predictions(base)[in_old], final_predictions(data)[in_new]
+    if old.shape != new.shape:
+        return {**effect, "problem": f"predictions have shapes {old.shape} and {new.shape}"}
+    effect["shared_changed"] = int(changed_predictions(old, new, task).sum())
+    effect["rows_only_one"] = only_one
+    effect["predictions_changed"] = effect["shared_changed"] + (only_one or 0)
+    effect["total"] = len(old) + (only_one or 0)
+    if _correct(base, task) is not None and not only_one:  # with other rows, these numbers cannot be compared
         effect["correct_change"] = _correct(data, task) - _correct(base, task)
-    if "probabilities" in base and "probabilities" in data and np.shape(base["probabilities"]) == np.shape(data["probabilities"]):
-        gap = np.abs(np.asarray(base["probabilities"]) - np.asarray(data["probabilities"]))
-        effect["probability_change"] = float(gap.max())
-    if task["task"] == "regression":
+    if len(old) and "probabilities" in base and "probabilities" in data:
+        before, after = np.asarray(base["probabilities"])[in_old], np.asarray(data["probabilities"])[in_new]
+        if before.shape == after.shape:
+            effect["probability_change"] = float(np.abs(before - after).max())
+    if len(old) and task["task"] == "regression":
         effect["largest_change"] = float(np.nanmax(np.abs(old.astype(float) - new.astype(float))))
     before, after = _metric(base, task)[1], _metric(data, task)[1]
     if before is not None and after is not None:
@@ -210,14 +224,16 @@ def _flat(values):
 
 # --- Printing ---
 
-def show_effect(effect, total):
+def show_effect(effect):
     """Predictions changed, and how far probabilities moved."""
     if effect.get("error"):
         return f"ERROR, {effect['error']}"
-    changed = effect["predictions_changed"]
+    changed, total, only_one = effect["predictions_changed"], effect["total"], effect["rows_only_one"]
     if changed is None:
-        return "cannot be measured"
+        return "cannot be measured" + (f": {effect['problem']}" if effect["problem"] else "")
     text = f"{changed} of {total} ({100 * changed / total:.1f}%)"
+    if only_one is not None:  # rows were matched by row_ids
+        text += f": {only_one} rows predicted in only one version, {effect['shared_changed']} of {total - only_one} shared rows changed"
     if effect["probability_change"]:
         text += f", probabilities by up to {effect['probability_change']:.2g}"
     if effect["largest_change"]:
@@ -230,6 +246,8 @@ def show_metric(effect, impact):
     if effect["metric_change"] is None:
         return "cannot be measured" if impact["metric"] else "not available"
     if impact["metric"] == "accuracy":
+        if effect["correct_change"] is None:  # other rows: each version's accuracy on its own rows
+            return f"{100 * effect['metric_change']:+.1f} points"
         return f"{100 * effect['correct_change'] / impact['total']:+.1f} points"
     return f"{effect['metric_change']:+.3g}"
 
@@ -246,17 +264,17 @@ def show_impact(impact):
         if combo["error"]:
             lines.append(f"      {name}: ERROR, {combo['error']}")
             continue
-        lines.append(f"      {name}: predictions changed {show_effect(combo, total)}; "
+        lines.append(f"      {name}: predictions changed {show_effect(combo)}; "
                      f"{metric} {show_metric(combo, impact)}")
         if len(combo["stages"]) > 1:
             line = f"          adds up? predictions: {_show_sum(combo['predictions_sum'], combo['predictions_changed'])}"
-            if impact["old_correct"] is not None:
+            if impact["old_correct"] is not None and not any(c["rows_only_one"] for c in impact["combinations"]):
                 line += f"; right answers: {_show_sum(combo['correct_sum'], combo['correct_change'])}"
             lines.append(line)
     if len(impact["stages"]) > 1:
-        lines += [f"      only {s['stage']} switched back to old: predictions changed {show_effect(s['switched_back'], total)}"
+        lines += [f"      only {s['stage']} switched back to old: predictions changed {show_effect(s['switched_back'])}"
                   for s in impact["stages"]]
-    lines.append(f"      full upgrade: predictions changed {show_effect(impact['upgrade'], total)}; "
+    lines.append(f"      full upgrade: predictions changed {show_effect(impact['upgrade'])}; "
                  f"{metric} {show_metric(impact['upgrade'], impact)}")
     if any(impact["variation"].values()):
         lines.append(f"      normal variation: old {impact['variation']['old']}, new {impact['variation']['new']} predictions")
@@ -272,6 +290,7 @@ def _show_sum(sums, together):
 def show_complete(impact):
     reason = {
         "FAILED": "a changed stage may be missing: " + "; ".join(impact["incomplete_because"]),
+        "cannot be measured": "a limit of the tool: " + "; ".join(impact["incomplete_because"]),
         "not informative": "every stage was switched, so this is just the full upgrade again",
         "passed": "the changed stages together give the full upgrade's result" if impact["changed"]
                   else "no stage changed, and old equals new",

@@ -16,9 +16,10 @@ RECORD = {
     "materially changed stages": ["materially_changed_stages"],
     "answer of the first-divergence rule": ["first_divergence"],
     "cause status for each changed stage": ["cause_status"], "completeness result": ["completeness"],
-    "predictions changed": ["predictions_changed"], "metric in old and new": ["metric_old", "metric_new"],
+    "predictions changed": ["predictions_changed"],
+    "rows predicted in only one version": ["rows_only_one_version"], "metric in old and new": ["metric_old", "metric_new"],
     "fully silent or warned": ["silent_or_warned"], "warnings": ["warnings"], "run time": ["run_time"],
-    "problems": ["problems"],
+    "operating system": ["operating_system"], "problems": ["problems"],
 }
 
 

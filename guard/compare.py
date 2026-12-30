@@ -16,7 +16,7 @@ import pandas as pd
 from scipy import sparse
 
 from guard import LABELS, store
-from guard.definitions import CLASSIFICATION, changed_predictions, final_predictions, limit
+from guard.definitions import CLASSIFICATION, changed_predictions, final_predictions, is_stage_error, limit
 
 TOLERANCE = 1e-6  # numbers closer than this count as equal (CLAUDE.md, rule 13)
 
@@ -112,7 +112,7 @@ def _compare_group(folder, group):
         error = result["error"]
         if error is None:
             outcomes[run] = store.load(folder / output)
-        elif error["during"] in ("running the stage", "running the worker"):
+        elif is_stage_error(error):
             outcomes[run] = Failure(error["type"], error["message"])
         else:
             # The stage itself never ran, or its result could not be saved. That

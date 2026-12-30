@@ -37,16 +37,17 @@ def test_material_is_at_least_one_percent():
     assert not is_material(0, 300)
 
 
-def effect(changed=None, error=None):
-    return {"predictions_changed": changed, "error": error}
+def effect(changed=None, error=None, total=300, problem=None):
+    return {"predictions_changed": changed, "error": error, "total": total, "problem": problem}
 
 
 @pytest.mark.parametrize("alone,switched_back,answer", [
     (effect(3), effect(0), True), (effect(0), effect(3), True), (effect(2), effect(2), False),
     (effect(error="ValueError"), effect(0), True), (effect(0), effect(error="ValueError"), True),
-    (effect(), effect(0), None), (effect(), effect(3), True)])
+    (effect(), effect(0), None), (effect(), effect(3), True), (effect(problem="cannot load"), effect(problem="cannot load"), None),
+    (effect(3, total=301), effect(0), False)])  # 3 of 301 rows is less than 1%
 def test_materially_changed_stage(alone, switched_back, answer):
-    assert materially_changed(alone, switched_back, 300) is answer
+    assert materially_changed(alone, switched_back) is answer
 
 
 WARNING = {"category": "FutureWarning", "message": "will change"}
@@ -63,14 +64,15 @@ def changed_stage(name, warned):
 
 def test_outcome():
     follows = {"stage": "b", "kind": None, "warnings": {"old": [WARNING], "new": []}}  # its warning is not about a change
-    assert outcome([], 0, 300, []) == ("SAME", None)
-    assert outcome([changed_stage("a", False), follows], 2, 300, []) == ("MINOR", "fully silent")
-    assert outcome([changed_stage("a", True), follows], 3, 300, ["a"]) == ("MATERIAL", "warned")
+    assert outcome([], effect(0), []) == ("SAME", None)
+    assert outcome([changed_stage("a", False), follows], effect(2), []) == ("MINOR", "fully silent")
+    assert outcome([changed_stage("a", True), follows], effect(3), ["a"]) == ("MATERIAL", "warned")
     # Only stages that explain the material change count: the warning of a harmless one is not about it.
-    assert outcome([changed_stage("a", False), changed_stage("c", True)], 3, 300, ["a"]) == ("MATERIAL", "fully silent")
-    assert outcome([changed_stage("a", False)], None, None, []) == ("cannot be decided", "fully silent")
+    assert outcome([changed_stage("a", False), changed_stage("c", True)], effect(3), ["a"]) == ("MATERIAL", "fully silent")
+    assert outcome([changed_stage("a", False)], effect(), []) == ("cannot be decided", "fully silent")
+    assert outcome([changed_stage("a", False)], effect(problem="rows cannot be matched"), []) == ("TOOL", None)
     # Something differs, but the tool found no changed stage: it cannot say that nothing warned about it.
-    assert outcome([follows], 3, 300, []) == ("MATERIAL", None)
+    assert outcome([follows], effect(3), []) == ("MATERIAL", None)
 
 
 def test_adds_up():
@@ -156,7 +158,7 @@ OUTCOMES = {
 def test_outcome_of_each_case(case):
     impact = measured(case)
     material = [s["stage"] for s in impact["stages"] if s["material"]]
-    code, silent = outcome(replayed(case)["stages"], impact["upgrade"]["predictions_changed"], impact["total"], material)
+    code, silent = outcome(replayed(case)["stages"], impact["upgrade"], material)
     assert (code, silent, material) == OUTCOMES[case]
 
 

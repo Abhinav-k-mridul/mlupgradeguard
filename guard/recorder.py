@@ -13,7 +13,9 @@ A pipeline is a Python file with
                     form the notebook outputs (prices, not log prices)
 
 The last stage gives the final predictions as "predictions", or "probabilities".
-It may also give the true answers as "targets", or its own score as "metric".
+It may also give the true answers as "targets", or its own score as "metric". If old
+and new may predict different rows, it must give the ID or table label of each row as
+"row_ids" (an array), so that the predictions can be matched.
 The evidence folder then holds:
 
     input/                      the data from load(), shared by all runs

@@ -47,3 +47,16 @@ def test_type_that_old_pandas_cannot_hold_is_refused(tmp_path):
     helper("new", "save_seconds", tmp_path)
     assert "refused" in helper("old", "load_seconds", tmp_path)
     assert "datetime64[s]" in helper("new", "load_seconds", tmp_path)
+
+
+def test_old_pandas_gets_a_wider_type_only_for_categories_and_row_labels(tmp_path):
+    helper("new", "save_narrow", tmp_path)
+    assert helper("new", "load_narrow", tmp_path).split() == ["int32", "int32", "int32", "float32"]
+    # The plain column keeps its type. All values are checked to be exactly equal.
+    assert helper("old", "load_narrow", tmp_path).split() == ["int64", "int32", "int64", "float64"]
+
+
+def test_other_types_are_still_refused_as_categories_and_row_labels(tmp_path):
+    helper("new", "save_seconds_as_labels", tmp_path)
+    assert helper("old", "refuse_seconds", tmp_path).count("refused: pandas 1.5.3 cannot hold datetime64[s]") == 2
+    assert helper("new", "refuse_seconds", tmp_path) == ""

@@ -142,6 +142,37 @@ def load_seconds(folder):
         print("refused:", error)
 
 
+def narrow():
+    """Whole numbers in 32 bits: old pandas can hold them in a column, but not as categories or row labels."""
+    hours = pd.Series([5, 7, 5], dtype="int32")
+    table = pd.DataFrame({"hour": hours.astype("category"), "plain": hours})
+    return {"X": table, "rows": table.set_axis(pd.Index([3, 1, 2], dtype="int32", name="id")),
+            "decimal_rows": pd.Series([1.5], index=pd.Index([0.1], dtype="float32"))}
+
+
+def load_narrow(folder):
+    data = store.load(folder)
+    X, rows, decimal = data["X"], data["rows"], data["decimal_rows"]
+    assert X["hour"].tolist() == [5, 7, 5] and rows.index.tolist() == [3, 1, 2] and rows.index.name == "id"
+    assert decimal.index[0] == float(np.float32(0.1))  # exactly the same value, not 0.1
+    print(X["hour"].cat.categories.dtype, X["plain"].dtype, rows.index.dtype, decimal.index.dtype)
+
+
+def refuse_seconds(folder):
+    """Seconds as categories or row labels must still be refused in old: they are not numbers."""
+    for name in ("categories", "rows"):
+        try:
+            store.load(Path(folder) / name)
+        except TypeError as error:
+            print("refused:", error)
+
+
+def save_seconds_as_labels(folder):
+    seconds = pd.Index(np.array(["2023-01-15"], dtype="datetime64[s]"))
+    store.save(Path(folder) / "categories", {"X": pd.Series(pd.Categorical(seconds))})
+    store.save(Path(folder) / "rows", {"X": pd.Series([1], index=seconds)})
+
+
 def pipeline(name, folder):
     """Run a case normally, in one process, keeping a copy of every stage's output."""
     case = importlib.import_module(f"cases.{name}")
@@ -180,4 +211,6 @@ if __name__ == "__main__":
      "save_small": lambda f: store.save(f, {"x": np.array([1.0, 2.0])}), "check": check,
      "save_seconds": lambda f: store.save(f, {"dates": pd.Series(np.array(["2023-01-15"], dtype="datetime64[s]"))}),
      "load_seconds": load_seconds, "refuse": refuse,
+     "save_narrow": lambda f: store.save(f, narrow()), "load_narrow": load_narrow,
+     "save_seconds_as_labels": save_seconds_as_labels, "refuse_seconds": refuse_seconds,
      "pipeline": pipeline}[command](*arguments)

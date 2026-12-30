@@ -67,13 +67,13 @@ Not tested: NumPy alone (pandas 1.5.3 cannot be imported with NumPy 2), and pair
 | 1 | guard/environments.py | create and check environments (DONE) |
 | 2 | guard/static_scan.py | AST scan for library calls; compare default arguments between versions |
 | 3 | guard/recorder.py | record each stage's inputs, outputs, arguments; `@stage` first, automatic hooks later |
-| 4 | guard/store.py | save and load stage data (.npz for arrays, JSON for settings), also sparse matrices and categorical columns |
+| 4 | guard/store.py | save and load stage data (.npz for arrays, JSON for settings), also sparse matrices and categorical columns. Categories and row labels may become 64-bit in old, if all values are exactly equal |
 | - | guard/worker.py | run one stage inside one environment |
 | - | guard/definitions.py | the definitions of evaluation/PILOT.md: final, changed and material predictions, silent or warned |
 | 5 | guard/compare.py | find differing stages; label representation / value / prediction change |
 | 6 | guard/replay.py | two-way replay: changed or only affected |
 | 7 | guard/causes.py | library, setting, status: confirmed / library identified / library combination / unresolved |
-| 8 | guard/impact.py | effect of each change alone, combined and switched back; completeness check |
+| 8 | guard/impact.py | effect of each change alone, combined and switched back; completeness check. A failure of the tool to load or save data is "cannot be measured", never an error of the stage |
 | 9 | guard/report.py | readable report; LLM optional and only explains evidence |
 | 10 | evaluation/ | benchmark, baselines, precision and recall |
 
@@ -86,7 +86,7 @@ Test pipelines go in `cases/`, and tests of the tool in `tests/`.
 - [x] **4. Record and compare.** Done when the date case shows differences and the no-change case shows none.
 - [x] **5. Two-way replay.** Add a KMeans + AdaBoost case. Done when both changed stages are found. Also check the logistic stage in the one-hot case.
 - [x] **6. Cause and impact.** Done when the date case is confirmed as pandas and passes the completeness check. Also test whether stricter solver settings remove the extra logistic change in the KMeans case. Candidate settings come from two sources: defaults that changed between versions, and a small rules file of known changes from release notes. Suggest a fix only after testing that it restores the old result. If none works, report 'library identified' and do not guess.
-- [ ] **7. Pilot on 10 real notebooks.** Follow evaluation/PILOT.md exactly. STOP and review before Step 8. The tool was prepared on 2026-12-30 (tag `pilot-start`), before any notebook was run. Notebooks go in `evaluation/notebooks/<source>_<order>/`, such as `titanic_2` (small letters and `_`, so Python can import them), with the Kaggle files in `data/` inside, which Git ignores.
+- [ ] **7. Pilot on 10 real notebooks.** Follow evaluation/PILOT.md exactly. STOP and review before Step 8. The tool was prepared on 2026-12-30, before any notebook was run. The frozen version is tag `pilot-start-2`; `pilot-start` was replaced after trial pipelines gave wrong answers (now `tests/test_trials.py`). Notebooks go in `evaluation/notebooks/<source>_<order>/`, such as `titanic_2` (small letters and `_`, so Python can import them), with the Kaggle files in `data/` inside, which Git ignores. If old and new may predict different rows, the last stage must give `row_ids`; without them, rows are matched by position.
 - [ ] **8. Automatic hooks (15-20 functions) and static analysis.**
 - [ ] **9. Report and evaluation.** Lock the benchmark before the final run.
 
@@ -121,7 +121,7 @@ Set `random_state` everywhere. Each case is a list of stages, plus its expected 
 3. Copy or save a stage's input BEFORE running it, since some operations modify data in place.
 4. Run old twice to measure normal variation before calling anything a change.
 5. For impact, run a stage under the other VERSION. Do not paste its old output back in: that also erases every earlier change.
-6. Completeness check: switching only the identified stages to new must reproduce the full upgrade's predictions. If every stage was switched, report "not informative", not "passed".
+6. Completeness check: switching only the identified stages to new must reproduce the full upgrade's predictions. If every stage was switched, report "not informative", not "passed". If the tool cannot load or save the data, report "cannot be measured".
 7. A suspected cause is not confirmed until changing the setting reproduces the other version's result.
 8. Do not use an "added difference" score (output difference minus input difference); it was tested and rejected.
 9. A change is not always bad. An upgrade can also fix an old error.
