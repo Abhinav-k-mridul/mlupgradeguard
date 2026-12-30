@@ -50,6 +50,7 @@ The first 20 Python notebooks of each source, sorted by most votes, are saved in
 4. If the unmarked notebook takes over 10 minutes in old, record "too slow".
 5. If it trains several models, use the one that makes the submission. With no submission, use the last model evaluated. Choose the model first, then apply the skip rules to it.
 6. Run it twice in old. If the final predictions still differ with the seeds set, record TOOL with the reason "not repeatable".
+7. If the published notebook stops with an error in new only in code that does not affect the final predictions, remove that code in the marked version. Take the outcome code from the tool and record the failing line in "problems". If the failing code affects the final predictions, record BREAK. Report separately how many published notebooks stopped this way.
 
 ## Marking stages
 - One stage per operation that creates or changes data: load, parse dates, fill missing values, encode, scale, select features.
@@ -123,3 +124,4 @@ Decided in advance:
 | 2026-12-30 | The first 20 links per source are stored in `evaluation/pilot_links.csv` | Fixes the order before any results are seen |
 | 2026-12-30 | Clarified before any notebook was opened, with only the titles seen: later rounds, skip rules (other libraries, wrong dataset, no final predictions, near-copies), final predictions, repeatability, silent or warned, missing metrics, and where skipped notebooks are recorded | A recheck found that the earlier text did not cover these cases |
 | 2026-12-30 | Before any notebook was run: added the rule for different rows, the difference between a stage's error and the tool's own error, the Windows limit, two record fields, and the tag `pilot-start-2` | Trial pipelines showed that the tool at `pilot-start` marked two harmless stages as material because old pandas could not load the data, and could not decide a case where dropped dates changed the predicted rows |
+| 2026-12-30 | Added rule 7 to "Preparing a notebook": what to do when the published notebook stops in new only in code that does not affect the final predictions | Found by reading House Prices order 14, before running it. The earlier text did not cover this. Notebooks already tried are not affected, because their unmarked versions ran in new without an error |
