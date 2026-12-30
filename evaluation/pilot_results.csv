@@ -1,1 +1,2 @@
 link,author,votes,date_collected,kaggle_version,date_downloaded,licence,order_tried,outcome_code,skip_reason,edits_made,number_of_stages,changed_representation,changed_value,changed_prediction,changed_error,materially_changed_stages,first_divergence,cause_status,completeness,predictions_changed,rows_only_one_version,metric_old,metric_new,silent_or_warned,warnings,run_time,operating_system,problems
+https://www.kaggle.com/code/alexisbcook/exercise-arithmetic-and-variables,alexisbcook,573182,2026-12-30,21,not downloaded,Apache 2.0,,SKIP,does not train a model,,,,,,,,,,,,,,,,,,,
