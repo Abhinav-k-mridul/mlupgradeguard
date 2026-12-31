@@ -58,6 +58,12 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **Report both columns:** most notebooks with several changed stages have them only because of Windows. None of these changes is material.
 - **Status:** counted by hand from the rows in `pilot_results.csv` and the saved evidence. The Linux result is expected, not yet run.
 
+## 2026-12-31: after an error in new, nothing more is measured (Heart Failure Prediction order 7)
+- **Finding:** the frozen tool stops recording when a stage fails in new. It names the stage (`one_hot`) and the error, but measures nothing after it: no replay, cause, impact or completeness.
+- **Why it matters:** a visible error can hide silent changes in the later stages. For this notebook we cannot say whether there are any.
+- **Idea for after the pilot:** check separately, outside the results, whether silent changes are hidden behind a visible error.
+- **Counting:** this notebook is not in the Windows table above, because its changed stages were not measured.
+
 ## Candidate rules, only after all pilot notebooks are finished
 | Function | Change | Old behaviour in new | Found in |
 |---|---|---|---|
