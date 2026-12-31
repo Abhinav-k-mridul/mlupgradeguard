@@ -11,6 +11,24 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **Effect here:** none, because the notebook does not use `MasVnrType`.
 - **Seen again (House Prices order 14, added 2026-12-31):** the same change appeared in stage `read_file`: 864 cells of `train.csv`, all in `MasVnrType`. The notebook uses this column, but its stage `fill_missing` fills missing values there with `"None"`, which put the text back. So the effect ended there, and 0 of 437 predictions changed.
 
+## 2026-12-31: two models changed inside one stage (Telco Customer Churn order 1)
+- **Tool's result:** stage `train_and_predict` changed (prediction change), "library identified: scikit-learn". No setting was confirmed, and 12 of 2,110 predictions changed.
+- **Finding:** the stage trains a voting classifier of three models, and two of them changed. Each model's probabilities were taken from old or from new, and the vote was repeated:
+
+  | Taken from new, the others from old | Predictions changed |
+  |---|---|
+  | AdaBoost only | 15 |
+  | Logistic regression only | 1 |
+  | Gradient boosting only | 0 |
+  | AdaBoost and logistic regression | 12, the same as the full upgrade |
+
+- **The effects do not add up:** 15 and 1 would give 16, but together they change 12.
+- **Reason:** with `algorithm="SAMME"` in old, AdaBoost gives exactly the probabilities of new. The logistic regression also moves, by up to 0.0037, so 3 predictions still differ.
+- **Status:** found by hand after the tool's result, so it is not a result of the tool and does not count as confirmed.
+- **Limit of the tool:** it tests one setting at a time, so it cannot confirm two causes in one stage.
+- **Idea for after the pilot:** test settings together, and report when a setting explains only part of a change.
+- **Not evidence that replay finds more:** the first-divergence rule named `encode_text` and missed the real change only because `encode_text` changed first. That change is Windows-only (whole numbers are 32-bit in old, 64-bit in new). On Linux we would expect the rule to name `train_and_predict`. This has not been run on Linux yet.
+
 ## Candidate rules, only after all pilot notebooks are finished
 | Function | Change | Old behaviour in new | Found in |
 |---|---|---|---|
