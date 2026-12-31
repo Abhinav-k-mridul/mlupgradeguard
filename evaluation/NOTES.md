@@ -35,6 +35,29 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **Limit:** we did not measure whether the upgrade changes which model is picked as best. Such a change could happen silently, and the pilot would miss it.
 - **Status:** found by reading, before the notebook was run. It is not a result of the tool.
 
+## 2026-12-31: a score of an unused model changed silently (Heart Failure Prediction order 2)
+- **Finding:** the cross-validation score of the logistic regression goes from 91.12% in old to 91.11% in new. The other 14 scores the notebook prints are the same.
+- **Status:** found by hand, by comparing what the unmarked version prints in old and in new. This model is not the chosen one, so the tool did not test it, and there is no confirmed cause.
+
+## 2026-12-31: changes that appear only on Windows (all 7 notebooks tried so far)
+- **Finding:** Titanic order 3 and Heart Failure Prediction order 2 are MINOR only because of Windows-only changes (whole numbers are 32-bit in old, 64-bit in new). On Linux we would expect SAME for both.
+- **Changed stages for each notebook:**
+
+  | Notebook | All changed stages | Without Windows-only ones |
+  |---|---|---|
+  | Titanic order 2 | 1 | 1 |
+  | Titanic order 3 | 4 | 0 |
+  | House Prices order 9 | 1 | 1 |
+  | House Prices order 14 | 2 | 2 |
+  | Telco Customer Churn order 1 | 2 | 1 |
+  | Telco Customer Churn order 5 | 2 | 1 |
+  | Heart Failure Prediction order 2 | 1 | 0 |
+  | **Notebooks with a change** | **7 of 7** | **5 of 7** |
+  | **Notebooks with 2 or more changed stages** | **4 of 7** | **1 of 7** |
+
+- **Report both columns:** most notebooks with several changed stages have them only because of Windows. None of these changes is material.
+- **Status:** counted by hand from the rows in `pilot_results.csv` and the saved evidence. The Linux result is expected, not yet run.
+
 ## Candidate rules, only after all pilot notebooks are finished
 | Function | Change | Old behaviour in new | Found in |
 |---|---|---|---|
