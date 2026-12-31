@@ -39,8 +39,8 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **Finding:** the cross-validation score of the logistic regression goes from 91.12% in old to 91.11% in new. The other 14 scores the notebook prints are the same.
 - **Status:** found by hand, by comparing what the unmarked version prints in old and in new. This model is not the chosen one, so the tool did not test it, and there is no confirmed cause.
 
-## 2026-12-31: changes that appear only on Windows (all 7 notebooks tried so far)
-- **Finding:** Titanic order 3 and Heart Failure Prediction order 2 are MINOR only because of Windows-only changes (whole numbers are 32-bit in old, 64-bit in new). On Linux we would expect SAME for both.
+## 2026-12-31: changes that appear only on Windows (all 8 usable notebooks so far)
+- **Finding:** Titanic order 3 and Heart Failure Prediction orders 2 and 17 are MINOR only because of Windows-only changes (whole numbers are 32-bit in old, 64-bit in new). On Linux we would expect SAME for all three.
 - **Changed stages for each notebook:**
 
   | Notebook | All changed stages | Without Windows-only ones |
@@ -52,8 +52,9 @@ Findings made by hand during the pilot. They are not results of the tool and do 
   | Telco Customer Churn order 1 | 2 | 1 |
   | Telco Customer Churn order 5 | 2 | 1 |
   | Heart Failure Prediction order 2 | 1 | 0 |
-  | **Notebooks with a change** | **7 of 7** | **5 of 7** |
-  | **Notebooks with 2 or more changed stages** | **4 of 7** | **1 of 7** |
+  | Heart Failure Prediction order 17 | 2 | 0 |
+  | **Notebooks with a change** | **8 of 8** | **5 of 8** |
+  | **Notebooks with 2 or more changed stages** | **5 of 8** | **1 of 8** |
 
 - **Report both columns:** most notebooks with several changed stages have them only because of Windows. None of these changes is material.
 - **Status:** counted by hand from the rows in `pilot_results.csv` and the saved evidence. The Linux result is expected, not yet run.
