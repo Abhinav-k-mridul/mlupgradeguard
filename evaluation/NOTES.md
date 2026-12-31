@@ -9,6 +9,7 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **How it was checked:** the lists of both versions were compared (`pandas._libs.parsers.STR_NA_VALUES`). Then new pandas read both files with the old list (`keep_default_na=False, na_values=<old list>`), which gave exactly the old tables.
 - **Status:** found by hand after the tool's result, so it does not count as confirmed. The tool tests changed default arguments and `guard/rules.json`; this change is in a list inside pandas.
 - **Effect here:** none, because the notebook does not use `MasVnrType`.
+- **Seen again (House Prices order 14, added 2026-12-31):** the same change appeared in stage `read_file`: 864 cells of `train.csv`, all in `MasVnrType`. The notebook uses this column, but its stage `fill_missing` fills missing values there with `"None"`, which put the text back. So the effect ended there, and 0 of 437 predictions changed.
 
 ## Candidate rules, only after all pilot notebooks are finished
 | Function | Change | Old behaviour in new | Found in |
