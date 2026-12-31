@@ -29,6 +29,12 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **Idea for after the pilot:** test settings together, and report when a setting explains only part of a change.
 - **Not evidence that replay finds more:** the first-divergence rule named `encode_text` and missed the real change only because `encode_text` changed first. That change is Windows-only (whole numbers are 32-bit in old, 64-bit in new). On Linux we would expect the rule to name `train_and_predict`. This has not been run on Linux yet.
 
+## 2026-12-31: a limit of rule 5, the last model is not always the notebook's own choice (Telco Customer Churn order 5)
+- **The notebook:** it trains nine models in a loop, including XGBoost, and prints the most accurate one as "Best Model". It makes no submission.
+- **What we did:** rule 5 of PILOT.md takes the last model evaluated, which is Naive Bayes. The rule was followed literally, because it was fixed before any notebook was opened.
+- **Limit:** we did not measure whether the upgrade changes which model is picked as best. Such a change could happen silently, and the pilot would miss it.
+- **Status:** found by reading, before the notebook was run. It is not a result of the tool.
+
 ## Candidate rules, only after all pilot notebooks are finished
 | Function | Change | Old behaviour in new | Found in |
 |---|---|---|---|
