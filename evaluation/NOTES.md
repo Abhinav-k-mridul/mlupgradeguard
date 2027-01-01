@@ -39,7 +39,7 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **Finding:** the cross-validation score of the logistic regression goes from 91.12% in old to 91.11% in new. The other 14 scores the notebook prints are the same.
 - **Status:** found by hand, by comparing what the unmarked version prints in old and in new. This model is not the chosen one, so the tool did not test it, and there is no confirmed cause.
 
-## 2026-12-31: changes that appear only on Windows (all 8 usable notebooks so far)
+## 2026-12-31, updated 2027-01-01: changes that appear only on Windows (all 10 usable notebooks)
 - **Finding:** Titanic order 3 and Heart Failure Prediction orders 2 and 17 are MINOR only because of Windows-only changes (whole numbers are 32-bit in old, 64-bit in new). On Linux we would expect SAME for all three.
 - **Changed stages for each notebook:**
 
@@ -53,8 +53,10 @@ Findings made by hand during the pilot. They are not results of the tool and do 
   | Telco Customer Churn order 5 | 2 | 1 |
   | Heart Failure Prediction order 2 | 1 | 0 |
   | Heart Failure Prediction order 17 | 2 | 0 |
-  | **Notebooks with a change** | **8 of 8** | **5 of 8** |
-  | **Notebooks with 2 or more changed stages** | **5 of 8** | **1 of 8** |
+  | Bike Sharing Demand order 3 | 1 | 1 |
+  | Bike Sharing Demand order 5 | 0 | 0 |
+  | **Notebooks with a change** | **9 of 10** | **6 of 10** |
+  | **Notebooks with 2 or more changed stages** | **5 of 10** | **1 of 10** |
 
 - **Report both columns:** most notebooks with several changed stages have them only because of Windows. None of these changes is material.
 - **Status:** counted by hand from the rows in `pilot_results.csv` and the saved evidence. The Linux result is expected, not yet run.
@@ -64,6 +66,25 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **Why it matters:** a visible error can hide silent changes in the later stages. For this notebook we cannot say whether there are any.
 - **Idea for after the pilot:** check separately, outside the results, whether silent changes are hidden behind a visible error.
 - **Counting:** this notebook is not in the Windows table above, because its changed stages were not measured.
+
+## 2027-01-01: pilot finished
+- **Counts:** 44 notebooks looked at, 30 skipped and 14 tried. 10 are usable (9 MINOR, 1 SAME). The other 4 are 2 BREAK, 1 F-old and 1 SLOW. There is no MATERIAL and no TOOL.
+- **What PILOT.md decided in advance for this result:**
+
+  | Result | Next step |
+  |---|---|
+  | 10 usable found within 40 tried (here 14), and at most 2 are TOOL (here 0) | feasible: go to Step 8 |
+  | No MATERIAL notebook | do not claim it is rare (the true rate could still be about 26%); review the version gap with my guide |
+  | No notebook with 2 or more materially changed stages | plan for cause and impact as the main contribution, to be tested on 30+ notebooks |
+
+- **Before Step 8:** the results are reviewed with my guide first.
+
+## 2027-01-01: version gap, an open question and not a pilot result (Bike Sharing Demand order 3)
+- **Observation:** the title of the notebook gives a score (RMSLE, lower is better) of 0.3194, but both our versions give 0.5436. The 0.3194 is only in the title. The notebook has no saved output, so it is not known how that score was measured.
+- **Possible reason:** the grid search tries `max_features="auto"`. scikit-learn 1.2.2 still accepts this value and 1.3.2 refuses it, so in both our versions the search has to pick another setting (`sqrt` or `log2`). scikit-learn warns about it, but the notebook hides all warnings.
+- **Why the tool cannot show it:** old and new both refuse `"auto"`, so this is not a difference between them.
+- **Open question:** would an older `old`, with scikit-learn 1.2.2, show this as a material change?
+- **Status:** so far this was only tested on made-up data, not on the data of this notebook. That 1.2.2 accepts `"auto"` is taken from [its documentation](https://scikit-learn.org/1.2/modules/generated/sklearn.ensemble.RandomForestRegressor.html) (deprecated in 1.1, to be removed in 1.3). No run with 1.2.2 is saved in this project.
 
 ## Candidate rules, only after all pilot notebooks are finished
 | Function | Change | Old behaviour in new | Found in |

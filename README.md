@@ -42,6 +42,6 @@ Faster, with six tests at a time:
 - [x] Step 4: record and compare
 - [x] Step 5: replay
 - [x] Step 6: cause and impact
-- [ ] Step 7: pilot on real notebooks
+- [x] Step 7: pilot on real notebooks
 - [ ] Step 8: automatic hooks and static analysis
 - [ ] Step 9: report and evaluation
