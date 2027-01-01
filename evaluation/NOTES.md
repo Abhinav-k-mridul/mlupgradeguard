@@ -27,7 +27,7 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **Status:** found by hand after the tool's result, so it is not a result of the tool and does not count as confirmed.
 - **Limit of the tool:** it tests one setting at a time, so it cannot confirm two causes in one stage.
 - **Idea for after the pilot:** test settings together, and report when a setting explains only part of a change.
-- **Not evidence that replay finds more:** the first-divergence rule named `encode_text` and missed the real change only because `encode_text` changed first. That change is Windows-only (whole numbers are 32-bit in old, 64-bit in new). On Linux we would expect the rule to name `train_and_predict`. This has not been run on Linux yet.
+- **Not evidence that replay finds more:** the first-divergence rule named `encode_text` and missed the real change only because `encode_text` changed first. That change is Windows-only (whole numbers are 32-bit in old, 64-bit in new). On Linux the rule does name `train_and_predict` (added 2027-01-01, from `linux_results.csv`).
 
 ## 2026-12-31: a limit of rule 5, the last model is not always the notebook's own choice (Telco Customer Churn order 5)
 - **The notebook:** it trains nine models in a loop, including XGBoost, and prints the most accurate one as "Best Model". It makes no submission.
@@ -40,7 +40,7 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 - **Status:** found by hand, by comparing what the unmarked version prints in old and in new. This model is not the chosen one, so the tool did not test it, and there is no confirmed cause.
 
 ## 2026-12-31, updated 2027-01-01: changes that appear only on Windows (all 10 usable notebooks)
-- **Finding:** Titanic order 3 and Heart Failure Prediction orders 2 and 17 are MINOR only because of Windows-only changes (whole numbers are 32-bit in old, 64-bit in new). On Linux we would expect SAME for all three.
+- **Finding:** Titanic order 3 and Heart Failure Prediction orders 2 and 17 are MINOR only because of Windows-only changes (whole numbers are 32-bit in old, 64-bit in new). On Linux all three are SAME.
 - **Changed stages for each notebook:**
 
   | Notebook | All changed stages | Without Windows-only ones |
@@ -59,7 +59,8 @@ Findings made by hand during the pilot. They are not results of the tool and do 
   | **Notebooks with 2 or more changed stages** | **5 of 10** | **1 of 10** |
 
 - **Report both columns:** most notebooks with several changed stages have them only because of Windows. None of these changes is material.
-- **Status:** counted by hand from the rows in `pilot_results.csv` and the saved evidence. The Linux result is expected, not yet run.
+- **Status:** counted by hand from the rows in `pilot_results.csv` and the saved evidence.
+- **Linux result (added 2027-01-01):** the 10 usable notebooks were run on Linux with the same versions: 6 MINOR and 4 SAME, with 7 changed stages. 6 of 10 notebooks have a change and 1 of 10 has 2 or more changed stages, exactly as in the right column. 12 predictions change, as on Windows, all in Telco Customer Churn order 1. The results are in `linux_results.csv`. They are an extra check, not pilot results.
 
 ## 2026-12-31: after an error in new, nothing more is measured (Heart Failure Prediction order 7)
 - **Finding:** the frozen tool stops recording when a stage fails in new. It names the stage (`one_hot`) and the error, but measures nothing after it: no replay, cause, impact or completeness.
@@ -79,12 +80,20 @@ Findings made by hand during the pilot. They are not results of the tool and do 
 
 - **Before Step 8:** the results are reviewed with my guide first.
 
-## 2027-01-01: version gap, an open question and not a pilot result (Bike Sharing Demand order 3)
+## 2027-01-01: version gap, confirmed on the real data, and not a pilot result (Bike Sharing Demand order 3)
 - **Observation:** the title of the notebook gives a score (RMSLE, lower is better) of 0.3194, but both our versions give 0.5436. The 0.3194 is only in the title. The notebook has no saved output, so it is not known how that score was measured.
-- **Possible reason:** the grid search tries `max_features="auto"`. scikit-learn 1.2.2 still accepts this value and 1.3.2 refuses it, so in both our versions the search has to pick another setting (`sqrt` or `log2`). scikit-learn warns about it, but the notebook hides all warnings.
-- **Why the tool cannot show it:** old and new both refuse `"auto"`, so this is not a difference between them.
-- **Open question:** would an older `old`, with scikit-learn 1.2.2, show this as a material change?
-- **Status:** so far this was only tested on made-up data, not on the data of this notebook. That 1.2.2 accepts `"auto"` is taken from [its documentation](https://scikit-learn.org/1.2/modules/generated/sklearn.ensemble.RandomForestRegressor.html) (deprecated in 1.1, to be removed in 1.3). No run with 1.2.2 is saved in this project.
+- **Confirmed on this notebook's own data:** scikit-learn 1.2.2 gives almost the score in the title. Only scikit-learn differs between these two runs:
+
+  | scikit-learn | Chosen by the grid search | RMSLE |
+  |---|---|---|
+  | 1.2.2 | `auto` | 0.31963 |
+  | 1.3.2 (our `old`) | `sqrt` | 0.54363 |
+
+- **Effect:** 6,247 of 6,493 final predictions (96.2%) change by more than 1.811, which is 1% of the target's standard deviation. By the definitions in PILOT.md this is a material change.
+- **Reason:** the grid search tries `max_features="auto"`. scikit-learn 1.2.2 accepts this value, and the search chooses it. 1.3.2 refuses it, so the search has to pick another setting. scikit-learn warns about it, but the published notebook hides all warnings.
+- **Where it was run:** first on Linux, then repeated on Windows with the same numbers. On Linux the cause was also confirmed in both directions: 1.3.2 with `1.0` (all features, as `"auto"` meant here) gives exactly the predictions of 1.2.2, and 1.2.2 without `"auto"` gives exactly those of 1.3.2.
+- **Why the pilot could not show it:** `old` and `new` both refuse `"auto"`, so this is not a difference between them.
+- **Limit:** this case was found by following a hint, the score in the title. It is one notebook and not a rate. Details, and the same step for the other notebooks, are in `version_gap/README.md`.
 
 ## Candidate rules, only after all pilot notebooks are finished
 | Function | Change | Old behaviour in new | Found in |

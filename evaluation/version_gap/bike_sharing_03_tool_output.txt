@@ -1,0 +1,61 @@
+evaluation.notebooks.bike_sharing_03.pipeline
+  stage               result               normal variation  warnings old/new  difference old -> new
+1 read_files          same                 none              0 / 0             -
+2 one_hot             same                 none              0 / 0             -
+3 drop_encoded        same                 none              0 / 0             -
+4 add_date_columns    same                 none              0 / 0             -
+5 drop_columns        same                 none              0 / 0             -
+6 split_columns       same                 none              0 / 0             -
+7 split_rows          same                 none              0 / 0             -
+8 train_and_predict   prediction change    none              1 / 2             predictions, values: 6493 of 6493 cells (100.0%), largest 3.3e+02, 6247 changed by more than 1.81 (1% of the target's standard deviation)
+                                                                               metric, values: 1 of 1 cells (100.0%), largest 0.22
+  warning, stage 8, old: FutureWarning: `max_features='auto'` has been deprecated in 1.1 and will be removed in 1.3. To keep the past behaviour, explicitly set `max_features=1.0` or remove this parameter as it is also the default value for RandomForestRegressors and ExtraTreesRegressors.
+  warning, stage 8, new: FitFailedWarning: 
+5 fits failed out of a total of 15.
+The score on these train-test partitions for these parameters will be set to nan.
+If these failures are not expected, you can try to debug them by setting error_score='raise'.
+
+Below are more details about the failures:
+--------------------------------------------------------------------------------
+5 fits failed with the following error:
+Traceback (most recent call last):
+  File "<project><environment>/site-packages/sklearn/model_selection/_validation.py", line 729, in _fit_and_score
+    estimator.fit(X_train, y_train, **fit_params)
+  File "<project><environment>/site-packages/sklearn/base.py", line 1145, in wrapper
+    estimator._validate_params()
+  File "<project><environment>/site-packages/sklearn/base.py", line 638, in _validate_params
+    validate_parameter_constraints(
+  File "<project><environment>/site-packages/sklearn/utils/_param_validation.py", line 96, in validate_parameter_constraints
+    raise InvalidParameterError(
+sklearn.utils._param_validation.InvalidParameterError: The 'max_features' parameter of RandomForestRegressor must be an int in the range [1, inf), a float in the range (0.0, 1.0], a str among {'log2', 'sqrt'} or None. Got 'auto' instead.
+
+  warning, stage 8, new: UserWarning: One or more of the test scores are non-finite: [        nan -0.34442107 -0.34442107]
+
+  replay              answer                          same input to both versions
+8 train_and_predict   changed                         on old input: prediction change: predictions, values: 6493 of 6493 cells (100.0%), largest 3.3e+02, 6247 changed by more than 1.81 (1% of the target's standard deviation)
+                                                      on old input: value change: metric, values: 1 of 1 cells (100.0%), largest 0.22
+                                                      on new input: prediction change: predictions, values: 6493 of 6493 cells (100.0%), largest 3.3e+02, 6247 changed by more than 1.81 (1% of the target's standard deviation)
+                                                      on new input: value change: metric, values: 1 of 1 cells (100.0%), largest 0.22
+  first-divergence rule: train_and_predict
+  two-way replay:        changed: train_and_predict
+  changed stages: 1 (0 representation only, 0 value change, 1 prediction change, 0 error in one version)
+
+  cause of 8 train_and_predict: library identified: scikit-learn
+      upgrading only pandas: same as old
+      upgrading only scikit-learn: same as new
+      upgrading only SciPy: same as old
+
+  impact on the final result (6493 predictions, the notebook's own metric in old 0.320); listed stages in new, all others in old
+      train_and_predict: predictions changed 6247 of 6493 (96.2%): 0 rows predicted in only one version, 6247 of 6493 shared rows changed, values by up to 328; the notebook's own metric +0.224
+      full upgrade: predictions changed 6247 of 6493 (96.2%): 0 rows predicted in only one version, 6247 of 6493 shared rows changed, values by up to 328; the notebook's own metric +0.224
+
+REPORT evaluation.notebooks.bike_sharing_03.pipeline
+  changed stage         own change                                                                                                                                             effect on final predictions                                                                                         effect on the notebook's own metric   material   silent or warned   cause
+  8 train_and_predict   prediction change: predictions, 6493 of 6493 cells (100.0%), largest 3.3e+02, 6247 changed by more than 1.81 (1% of the target's standard deviation)   6247 of 6493 (96.2%): 0 rows predicted in only one version, 6247 of 6493 shared rows changed, values by up to 328   +0.224                                yes        warned             library identified: scikit-learn
+  completeness check: passed, the changed stages together give the full upgrade's result
+  outcome: MATERIAL, warned; final predictions changed: 6247 of 6493 (96.2%): 0 rows predicted in only one version, 6247 of 6493 shared rows changed, values by up to 328
+
+
+summary                 first divergence    changed stages   representation only          value change     prediction change  error in one version
+evaluation.notebooks.bike_sharing_03.pipelinetrain_and_predict                1                     0                     0                     1                     0
+Changed stages include those that changed only on upgraded data. Each is counted once, by its most serious kind.

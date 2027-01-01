@@ -1,0 +1,13 @@
+notebook,outcome,changed_stages,cause,predictions_changed,of,completeness
+Titanic 2,SAME,none,none,0,418,passed
+Titanic 3,SAME,none,none,0,418,passed
+House Prices 9,SAME,none,none,0,1459,passed
+House Prices 14,SAME,none,none,0,437,passed
+Telco Customer Churn 1,SAME,none,none,0,2110,passed
+Telco Customer Churn 5,SAME,none,none,0,1407,passed
+Heart Failure Prediction 2,SAME,none,none,0,184,passed
+Heart Failure Prediction 7,SAME,none,none,0,184,passed
+Heart Failure Prediction 17,SAME,none,none,0,276,passed
+Bike Sharing Demand 1,SAME,none,none,0,6493,passed
+Bike Sharing Demand 3,MATERIAL,train_and_predict,train_and_predict: library identified: scikit-learn,6247,6493,passed
+Bike Sharing Demand 5,SAME,none,none,0,6493,passed

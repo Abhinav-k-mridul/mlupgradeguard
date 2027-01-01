@@ -1,0 +1,11 @@
+notebook,stages,outcome_windows,outcome_linux,changed_stages_windows,changed_stages_linux,first_divergence_linux,predictions_changed_windows,predictions_changed_linux,completeness_linux,causes_linux
+Titanic 2,4,MINOR,MINOR,encode,encode,encode,0 of 418,0 of 418,passed,encode: confirmed: pandas
+Titanic 3,19,MINOR,SAME,encode_sex; fill_age; encode_embarked; band_fare,none,none,0 of 418,0 of 418,passed,none
+House Prices 9,3,MINOR,MINOR,read_files,read_files,read_files,0 of 1459,0 of 1459,passed,read_files: library identified: pandas
+House Prices 14,18,MINOR,MINOR,one_hot; read_file,read_file; one_hot,read_file,0 of 437,0 of 437,passed,read_file: library identified: pandas; one_hot: confirmed: pandas
+Telco Customer Churn 1,10,MINOR,MINOR,encode_text; train_and_predict,train_and_predict,train_and_predict,12 of 2110,12 of 2110,passed,train_and_predict: library identified: scikit-learn
+Telco Customer Churn 5,11,MINOR,MINOR,encode_target; one_hot,one_hot,one_hot,0 of 1407,0 of 1407,passed,one_hot: confirmed: pandas
+Heart Failure Prediction 2,7,MINOR,SAME,encode_text,none,none,0 of 184,0 of 184,passed,none
+Heart Failure Prediction 17,9,MINOR,SAME,encode_text; groups_to_numbers,none,none,0 of 276,0 of 276,passed,none
+Bike Sharing Demand 3,8,MINOR,MINOR,one_hot,one_hot,one_hot,0 of 6493,0 of 6493,passed,one_hot: confirmed: pandas
+Bike Sharing Demand 5,9,SAME,SAME,none,none,none,0 of 6493,0 of 6493,passed,none
